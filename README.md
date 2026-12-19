@@ -6,6 +6,12 @@
 
 這是 [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 的非官方 Windows 分支，提供繁體歌詞，**也支援 Apple Music 的動態專輯封面**。
 
+### 下載 Windows x64 預覽版
+
+[下載安裝程式](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [發佈說明、SHA-256 與原始碼](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+
+安裝前請先從系統匣退出正在執行的 Melos，再雙擊下載的 .exe。安裝包未簽章。需要的系統元件和驗證方法見發佈說明。
+
 ### 介面演示
 
 ![繁體中文歌詞、封面取色與播放控制](docs/assets/fork-demo/traditional.png)
@@ -52,7 +58,7 @@ Stripe 的長句跟著唱到的詞向前捲；放不下的歌名或歌手名稱�
     dotnet build src/AFMediaBar/AFMediaBar.csproj -c Release
     dotnet test tests/AFMediaBar.Layout.Tests/AFMediaBar.Layout.Tests.csproj -c Release
 
-[上游建置與使用說明](https://github.com/Yourkaikai/Melos/tree/V2.0.10)。此分支先公開原始碼，未附私人安裝檔、個人設定、歌詞資料庫或動態封面快取；上游官方更新不等於此 fork 的更新。
+[上游建置與使用說明](https://github.com/Yourkaikai/Melos/tree/V2.0.10)。本倉庫不包含個人設定、歌詞資料庫或動態封面快取。這個 fork 的安裝程式在上方的發佈頁，不使用原版 Melos 的自動更新。
 
 ### 授權
 
@@ -65,6 +71,12 @@ Melos 及此分支依 [GNU GPL-3.0-or-later](COPYING) 散布，保留 AF Media B
 [繁體中文](#繁體中文) · [Changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md) · [Privacy](PRIVACY.md)
 
 This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) displays lyrics in Traditional Chinese and **supports animated album covers from Apple Music**.
+
+### Download the Windows x64 preview
+
+[Download the installer](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [Release notes, SHA-256 checksums and sources](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+
+Quit any running Melos from the notification area, then open the downloaded .exe. The installer is unsigned. See the release notes for prerequisites and verification instructions.
 
 ### Interface preview
 
@@ -104,7 +116,7 @@ You will need Windows x64, the [.NET 10 SDK](https://dotnet.microsoft.com/downlo
     dotnet build src/AFMediaBar/AFMediaBar.csproj -c Release
     dotnet test tests/AFMediaBar.Layout.Tests/AFMediaBar.Layout.Tests.csproj -c Release
 
-See the [upstream build and usage instructions](https://github.com/Yourkaikai/Melos/tree/V2.0.10). This branch distributes source code only. It does not include personal installers, individual settings, lyric databases or cached animated covers. Official upstream updates are separate from updates to this fork.
+See the [upstream build and usage instructions](https://github.com/Yourkaikai/Melos/tree/V2.0.10). The repository does not include personal settings, lyric databases or cached animated covers. The fork has its own Release downloads and does not use the upstream auto-update channel.
 
 ### Licence
 

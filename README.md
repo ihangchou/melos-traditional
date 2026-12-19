@@ -8,11 +8,13 @@
 
 ### 動態專輯封面
 
-歌曲有可用的動態封面時，支援的版型會在播到那首歌才載入，不會提前下載整張歌單的封面。等動畫載入時先顯示靜態封面；沒有動畫可用，就繼續顯示靜態封面。
+支援的版型在歌曲開始播放後，才抓取 Apple Music 上可用的動態封面，不預載整張歌單。動畫還沒載好，或這首歌沒有動畫，就顯示靜態封面。
 
 ### 歌詞與介面
 
-Stripe、Widescreen、桌面歌詞卡片和 Focus 全螢幕共用封面取色規則，封面邊緣會融入背景。現在唱到的那行最清楚，手動捲動時則方便看清其他行。在 Stripe 裡，長句跟著唱到的詞往前移，不來回跑；顯示不下的歌名和歌手名稱才會單向循環。沒有同步歌詞時，波形跟著實際音訊變化。歌詞的視覺和互動參考 Apple Music，波形樣式參考 iPhone 靈動島。
+Stripe、Widescreen、桌面歌詞卡片和 Focus 全螢幕都從封面取色，封面邊緣漸融進背景。歌詞參考 Apple Music 的做法：唱到的那行清楚突出，手動捲動時，其他行也會變清晰。
+
+Stripe 的長句跟著唱到的詞向前捲；放不下的歌名或歌手名稱則朝同一方向循環。找不到同步歌詞時，改顯示像 iPhone 靈動島的波形，隨實際播放的音訊變化。
 
 中文歌優先用已核對的原名找歌詞，不猜歌名。
 
@@ -20,9 +22,9 @@ Stripe、Widescreen、桌面歌詞卡片和 Focus 全螢幕共用封面取色規
 
 發音標註顯示在原文歌詞下方，不取代原文。
 
-- **日文羅馬字（rōmaji）：** 以拉丁字母標示讀音，例如「君」讀作 kimi。
-- **韓語羅馬字：** 以拉丁字母標示韓文讀音，例如「사랑해」顯示為 saranghae。
-- **粵語粵拼（Jyutping）：** 辨識為粵語的歌曲會標上讀音和聲調數字，例如「你好」可標作 nei5 hou2；不會把所有中文歌都當成粵語。
+- **日文羅馬字（rōmaji）：** 「君」→ `kimi`。
+- **韓語羅馬字：** 「사랑해」→ `saranghae`。
+- **粵語粵拼（Jyutping）：** 「你好」→ `nei5 hou2`。數字是聲調，只在辨識為粵語的歌曲上顯示。
 
 ### 致謝
 
@@ -30,7 +32,7 @@ Stripe、Widescreen、桌面歌詞卡片和 Focus 全螢幕共用封面取色規
 
 ### 在 Windows 上建置
 
-需要 Windows x64、[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。如需離線轉音，也請安裝 Python 3.12 x64。從專案根目錄執行：
+需要 Windows x64、[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。如需離線產生讀音標註，也請安裝 Python 3.12 x64。從專案根目錄執行：
 
     py -3.12 -m pip install --target src/AFMediaBar/Assets/Romanization/packages -r src/AFMediaBar/Assets/Romanization/requirements.txt
     dotnet build src/AFMediaBar/AFMediaBar.csproj -c Release
@@ -52,11 +54,13 @@ This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Me
 
 ### Animated album covers
 
-When a track has animated artwork, supported layouts load it when that track starts playing. There is no need to download artwork for the whole playlist in advance. The static cover stays visible while the animation loads and remains in place if no animation is available.
+Supported layouts fetch animated artwork from Apple Music when the track starts, not for the whole playlist in advance. The static cover stays on screen while the animation loads, or if there is no animation.
 
 ### Lyrics and layouts
 
-Stripe, Widescreen, desktop lyric cards and full-screen Focus all take their colours from the cover, which blends into the background at the edge. The line being sung stays sharp, and the other lines are easy to read when you scroll manually. In Stripe, long lines move forward with the words instead of sliding back and forth. Track titles and artist names loop in one direction only if they do not fit. If there are no synced lyrics, the waveform responds to the audio playing. The lyrics take cues from Apple Music, and the waveform from the iPhone's Dynamic Island.
+Stripe, Widescreen, desktop lyric cards and full-screen Focus all pick up colours from the cover and blend its edges into the background. As in Apple Music, the line being sung stands out, and the other lines come into focus when you scroll by hand.
+
+In Stripe, long lines move with the words as they are sung. Track titles and artist names scroll in one direction when they are too long to fit. If there are no synced lyrics, you see a Dynamic Island-style waveform driven by the sound that's playing.
 
 For Chinese songs, the app looks up lyrics by a verified original title first, rather than guessing.
 
@@ -64,9 +68,9 @@ For Chinese songs, the app looks up lyrics by a verified original title first, r
 
 Pronunciation guides appear below the original lyrics without replacing them.
 
-- **Japanese rōmaji:** Shows Japanese readings in Latin script, such as kimi for 君.
-- **Korean romanisation:** Shows Korean readings in Latin script, such as saranghae for 사랑해.
-- **Cantonese Jyutping:** Shows readings with tone numbers for tracks identified as Cantonese, such as nei5 hou2 for 你好. It does not apply Jyutping to every Chinese song.
+- **Japanese rōmaji:** 君 → `kimi`.
+- **Korean romanisation:** 사랑해 → `saranghae`.
+- **Cantonese Jyutping:** 你好 → `nei5 hou2`. The numbers mark tones. Jyutping is shown only on tracks identified as Cantonese.
 
 ### Credits
 

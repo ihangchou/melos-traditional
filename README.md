@@ -14,6 +14,14 @@
 
 ### 介面演示
 
+#### Apple Music 實播截圖
+
+以下是 Apple Music 在 Windows 實際播放時的 Melos 寬幅卡片。三張圖只裁切了視窗，沒有替換封面或歌詞。封面及歌詞的權利屬原權利人。
+
+| 陳慧嫻〈夜機〉 | King Gnu〈AIZO〉 | Taylor Swift〈Lover〉 |
+| --- | --- | --- |
+| ![夜機：繁體中文歌詞](docs/assets/live-playback/night-flight.png) | ![AIZO：日文歌詞與羅馬字](docs/assets/live-playback/aizo.png) | ![Lover：英文同步歌詞](docs/assets/live-playback/lover.png) |
+
 #### 非全螢幕：五種桌面卡片
 
 用陳慧嫻〈夜機〉、King Gnu〈AIZO〉與 Taylor Swift〈Lover〉的歌名及歌手資訊示範。畫面由 Windows 原生介面渲染；封面和歌詞是示範素材，不是歌曲的官方內容。
@@ -97,6 +105,8 @@ This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Me
 Quit any running Melos from the notification area, then open the downloaded .exe. The installer is unsigned. See the release notes for prerequisites and verification instructions.
 
 ### Interface preview
+
+[See three screenshots of live Apple Music playback](#apple-music-實播截圖) on Windows: ‘夜機’ by Priscilla Chan, ‘AIZO’ by King Gnu and ‘Lover’ by Taylor Swift. They show the Widescreen card, cropped to the window without replacing the artwork or lyrics. Artwork and lyrics belong to their respective rights holders.
 
 [View the desktop cards and full-screen Focus](#介面演示). The desktop gallery shows Widescreen, Stripe (Lyric Strip), Square Sleeve, Portrait Vinyl and Landscape Vinyl. It uses the track and artist names for 夜機 by Priscilla Chan (陳慧嫻), AIZO by King Gnu and Lover by Taylor Swift. The artwork, lyrics and waveform data are made for the demo; the Windows rendering is from Melos itself.
 

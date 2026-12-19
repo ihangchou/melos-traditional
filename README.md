@@ -1,22 +1,22 @@
 # Melos Traditional for Windows
 
-> **非官方社群 fork。** 本專案基於 [Yourkaikai/Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 繼續開發。感謝 Yourkaikai、AmorFate 與所有上游貢獻者，保留上游歷史、作者與授權聲明。此分支的部分程式修改、測試與文件由 **ChatGPT 輔助完成**，並非 Melos、Apple 或 OpenAI 的官方產品或發布。
+[English (UK)](README.en-GB.md) · [變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md)
 
-[English (UK)](README.en-GB.md) · [分支變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md)
+這是 [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 的非官方 Windows 分支，提供繁體歌詞，**也支援 Apple Music 的動態專輯封面**。
 
-## 分支功能
+## 動態專輯封面
 
-- 優先用已核對的中文原名找歌詞；不機翻或猜歌名。
-- 繁體歌詞、日文與韓文羅馬音，以及已辨識粵語錄音的粵拼。
-- 桌面、工作列與全螢幕歌詞版型、動態封面、長歌名和歌手名稱單向循環，以及無歌詞時的即時音量波形。
+歌曲有可用的動態封面時，支援的版型會在播到那首歌才載入，不會提前下載整張歌單的封面。等動畫載入時先顯示靜態封面；沒有動畫可用，就繼續顯示靜態封面。
 
-## 介面設計
+## 歌詞與介面
 
-這個分支延續 Melos 的多版型架構，視覺與動效參考 Apple Music 同步歌詞及 iPhone 靈動島，再為 Windows 播放介面調整。
+Stripe、Widescreen、桌面歌詞卡片和 Focus 全螢幕共用封面取色規則，封面邊緣會融入背景。現在唱到的那行最清楚，手動捲動時則方便看清其他行。在 Stripe 裡，長句跟著唱到的詞往前移，不來回跑；顯示不下的歌名和歌手名稱才會單向循環。沒有同步歌詞時，波形跟著實際音訊變化。歌詞的視覺和互動參考 Apple Music，波形樣式參考 iPhone 靈動島。
 
-- **讓各版型看起來像同一款播放器。** Stripe、Widescreen、桌面歌詞卡片與 Focus 全螢幕採一致的封面取色方向、字體層級與控制圖示風格。封面邊緣漸融入背景，而不是硬切出一條分界。
-- **讓動效跟著音樂走。** 目前唱到的歌詞保持清晰，其餘行以柔化效果降低干擾；手動捲動瀏覽時保持可讀。Stripe 的長歌詞跟隨演唱進度向前移動，不來回擺動；過長的歌名和歌手名稱則採單向循環。
-- **保留播放感，不填塞畫面。** 支援的版型在播放時才載入動態封面，切換時以靜態封面作後備；沒有同步歌詞時，以實際播放音訊驅動的圓角波形取代提示文字。
+中文歌優先用已核對的原名找歌詞，不猜歌名。日文與韓文歌詞可加上羅馬音，辨識為粵語的歌曲可顯示粵拼。
+
+## 致謝
+
+感謝 Yourkaikai、AmorFate 與上游貢獻者。這個分支保留原有提交歷史、版權及授權聲明。部分程式修改、測試和文件由 ChatGPT 輔助完成。本專案並非 Melos、Apple 或 OpenAI 官方發布。
 
 ## 在 Windows 上建置
 

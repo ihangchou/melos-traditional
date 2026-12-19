@@ -1,22 +1,22 @@
 # Melos Traditional for Windows
 
-> **Unofficial community fork.** This project builds on [Yourkaikai/Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10). Thanks to Yourkaikai, AmorFate and all upstream contributors. The upstream project history, authorship and licence notices are preserved. **ChatGPT assisted** with some of the code changes, tests and documentation in this branch. This is not an official Melos, Apple or OpenAI product or release.
+[繁體中文](README.md) · [Changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md)
 
-[繁體中文](README.md) · [Fork changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md)
+This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) displays lyrics in Traditional Chinese and **supports animated album covers from Apple Music**.
 
-## Features
+## Animated album covers
 
-- Searches for lyrics using verified original Chinese song titles first, without guessing or machine-translating titles.
-- Displays Traditional Chinese lyrics, Japanese and Korean romanisation, and Jyutping for recordings identified as Cantonese.
-- Includes desktop, taskbar and full-screen lyric layouts, on-demand animated covers, one-way scrolling for long track titles and artist names, and a live audio waveform when synced lyrics are unavailable.
+When a track has animated artwork, supported layouts load it when that track starts playing. There is no need to download artwork for the whole playlist in advance. The static cover stays visible while the animation loads and remains in place if no animation is available.
 
-## Interface design
+## Lyrics and layouts
 
-The fork builds on Melos's existing layouts. Its visual and motion design takes cues from Apple Music's synced lyrics and the iPhone's Dynamic Island, adapted for Windows.
+Stripe, Widescreen, desktop lyric cards and full-screen Focus all take their colours from the cover, which blends into the background at the edge. The line being sung stays sharp, and the other lines are easy to read when you scroll manually. In Stripe, long lines move forward with the words instead of sliding back and forth. Track titles and artist names loop in one direction only if they do not fit. If there are no synced lyrics, the waveform responds to the audio playing. The lyrics take cues from Apple Music, and the waveform from the iPhone's Dynamic Island.
 
-- **A consistent look across layouts.** Stripe, Widescreen, desktop lyric cards and full-screen Focus use consistent cover-derived colours, typography and control icons. Artwork edges blend into the background instead of ending at a hard seam.
-- **Motion follows the music.** The active lyric stays sharp while surrounding lines are softened. Lyrics stay legible when you scroll manually. Long lyrics in Stripe move forward with the words as they are sung, rather than bouncing back and forth. Track titles and artist names that do not fit scroll in a one-way loop.
-- **A quieter fallback.** Supported layouts load animated covers when a track plays and use the static cover as a fallback during the handover. When synced lyrics are unavailable, rounded waveform bars respond to the actual playback audio instead of showing a text prompt.
+For Chinese songs, the app looks up lyrics by a verified original title first, rather than guessing. Japanese and Korean lyrics can show romanisation, and songs identified as Cantonese can show Jyutping.
+
+## Credits
+
+Thanks to Yourkaikai, AmorFate and all upstream contributors. This fork preserves the original commit history, copyright and licence notices. ChatGPT assisted with some of the code changes, tests and documentation. This is not an official release by Melos, Apple or OpenAI.
 
 ## Building on Windows
 

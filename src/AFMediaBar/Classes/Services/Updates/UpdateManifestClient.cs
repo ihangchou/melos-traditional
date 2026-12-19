@@ -63,6 +63,8 @@ public sealed class UpdateManifestClient
     public async Task<UpdateManifestFetchResult> FetchAsync(string userAgent, CancellationToken cancellationToken)
     {
         var endpoints = ResolveEndpoints();
+        if (endpoints.Count == 0)
+            return new(null, "Automatic updates are not configured for Melos Traditional. Check the fork's GitHub Releases.", null);
         var primary = await FetchEndpointAsync(endpoints[0], userAgent, cancellationToken).ConfigureAwait(false);
         if (primary.Succeeded || endpoints.Count == 1)
         {
@@ -107,12 +109,16 @@ public sealed class UpdateManifestClient
             return [overridden.Trim()];
         }
 
+#if MELOS_TRADITIONAL_RELEASE
+        return [];
+#else
         return
         [
             RepositoryApi,
             "https://yourkaikai.github.io/Melos/latest.json",
             "https://raw.githubusercontent.com/Yourkaikai/Melos/main/docs/latest.json"
         ];
+#endif
     }
 
     private async Task<(string? Content, string? FailureReason)> ReadEndpointAsync(

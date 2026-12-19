@@ -18,6 +18,7 @@
     <DefineConstants Condition="'$(MelosSeekTrial)' == 'true'">$(DefineConstants);MELOS_SEEK_TRIAL</DefineConstants>
 
     <!-- Numeric assembly and file versions use Version. The release tag and Windows product text use ReleaseDisplayVersion. -->
+    <DefineConstants Condition="'$(MelosTraditionalRelease)' == 'true'">$(DefineConstants);MELOS_TRADITIONAL_RELEASE</DefineConstants>
     <AssemblyName>AFMediaBar</AssemblyName>
     <RootNamespace>AFMediaBar</RootNamespace>
     <AssemblyTitle>Melos</AssemblyTitle>
@@ -65,6 +66,9 @@
   <ItemGroup>
     <PackageReference Include="Dubya.WindowsMediaController" Version="2.5.6" />
     <PackageReference Include="Lyricify.Lyrics.Helper" Version="0.2.1" />
+    <!-- Keep only the fork-built OpenCC adapter at run time. -->
+    <PackageReference Include="CHTCHSConv" Version="1.0.0" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Include="..\Compatibility\ChineseConverter\ChineseConverter.csproj" />
     <PackageReference Include="OpenccFmmsegLib" Version="1.4.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />

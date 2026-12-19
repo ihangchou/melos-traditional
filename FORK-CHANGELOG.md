@@ -1,4 +1,8 @@
 # Fork changes
+## 2026-12-20 · Windows packaging
+
+Added the fork's installer recipe, optional Apple Music follower and notices for binary distribution. Fork builds use a local OpenCC compatibility adapter instead of distributing the legacy CHTCHSConv converter binary. The fork installer does not use upstream Melos automatic updates. No user settings or media caches are packaged.
+
 ## 2026-12-20 · Interface documentation
 
 Documented design inspiration and the Windows fork's visual and motion changes in the bilingual README. Added Windows demonstration screenshots, contributor credits, and a privacy notice for the fork. No application code changed.

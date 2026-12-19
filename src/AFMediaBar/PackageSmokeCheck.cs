@@ -19,6 +19,8 @@ internal static class PackageSmokeCheck
             var expected = "\u7687\u540e\u5f8c\u4f86\u7406\u9aee";
             using var converter = new OpenccFmmseg();
             if (converter.Convert(input, "s2tw", punctuation: false) != expected) return 11;
+            if (Lyricify.Lyrics.Helpers.General.ChineseHelper.ToTC("\u6c49\u5b57", force: true) != "\u6f22\u5b57" ||
+                Lyricify.Lyrics.Helpers.General.ChineseHelper.ToSC("\u6f22\u5b57", force: true) != "\u6c49\u5b57") return 18;
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, 16, 16));

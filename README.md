@@ -6,6 +6,18 @@
 
 這是 [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 的非官方 Windows 分支，提供繁體歌詞，**也支援 Apple Music 的動態專輯封面**。
 
+### 介面演示
+
+![繁體中文歌詞、封面取色與播放控制](docs/assets/fork-demo/traditional.png)
+
+以上為 Melos 全螢幕介面在 Windows 上的渲染截圖。封面、歌詞與波形皆為示範資料，不是串流錄影。
+
+| 日文羅馬字 | 韓語羅馬字 |
+| --- | --- |
+| ![日文歌詞與羅馬字](docs/assets/fork-demo/japanese.png) | ![韓文歌詞與羅馬字](docs/assets/fork-demo/korean.png) |
+| **粵語粵拼** | **沒有同步歌詞時的波形** |
+| ![粵語歌詞與粵拼](docs/assets/fork-demo/cantonese.png) | ![示範波形](docs/assets/fork-demo/waveform.png) |
+
 ### 動態專輯封面
 
 支援的版型在歌曲開始播放後，才抓取 Apple Music 上可用的動態封面，不預載整張歌單。動畫還沒載好，或這首歌沒有動畫，就顯示靜態封面。
@@ -51,6 +63,10 @@ Melos 及此分支依 [GNU GPL-3.0-or-later](COPYING) 散布，保留 AF Media B
 [繁體中文](#繁體中文) · [Changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md)
 
 This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) displays lyrics in Traditional Chinese and **supports animated album covers from Apple Music**.
+
+### Interface preview
+
+[View the five screenshots](#介面演示): Traditional Chinese lyrics, Japanese rōmaji, Korean romanisation, Cantonese Jyutping and the waveform shown when no synced lyrics are available. Captured on Windows using Melos's full-screen renderer with demo artwork, lyrics and waveform data.
 
 ### Animated album covers
 

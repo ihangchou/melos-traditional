@@ -38,9 +38,11 @@ Stripe 的長句跟著唱到的詞向前捲；放不下的歌名或歌手名稱�
 - **韓語羅馬字：** 「사랑해」→ `saranghae`。
 - **粵語粵拼（Jyutping）：** 「你好」→ `nei5 hou2`。數字是聲調，只在辨識為粵語的歌曲上顯示。
 
-### 致謝
+### 貢獻者與致謝
 
-感謝 Yourkaikai、AmorFate 與上游貢獻者。這個分支保留原有提交歷史、版權及授權聲明。部分程式修改、測試和文件由 ChatGPT 輔助完成。本專案並非 Melos、Apple 或 OpenAI 官方發布。
+- **此分支：** [I-hang Chou（@ihangchou）](https://github.com/ihangchou) 維護，提出介面與功能方向。
+- **上游 Melos：** 感謝 [Yourkaikai](https://github.com/Yourkaikai)、AmorFate 與[上游貢獻者](https://github.com/Yourkaikai/Melos/graphs/contributors)。原有提交歷史、版權與授權聲明均保留。
+- **ChatGPT 協作：** 協助部分程式修改、測試和文件。此分支不是 Melos、Apple 或 OpenAI 的官方發布。
 
 ### 在 Windows 上建置
 
@@ -88,9 +90,11 @@ Pronunciation guides appear below the original lyrics without replacing them.
 - **Korean romanisation:** 사랑해 → `saranghae`.
 - **Cantonese Jyutping:** 你好 → `nei5 hou2`. The numbers mark tones. Jyutping is shown only on tracks identified as Cantonese.
 
-### Credits
+### Contributors and credits
 
-Thanks to Yourkaikai, AmorFate and all upstream contributors. This fork preserves the original commit history, copyright and licence notices. ChatGPT assisted with some of the code changes, tests and documentation. This is not an official release by Melos, Apple or OpenAI.
+- **This fork:** Maintained by [I-hang Chou (@ihangchou)](https://github.com/ihangchou), who set the direction for the interface and features.
+- **Upstream Melos:** Thanks to [Yourkaikai](https://github.com/Yourkaikai), AmorFate and the [upstream contributors](https://github.com/Yourkaikai/Melos/graphs/contributors). The original commit history, copyright and licence notices are preserved.
+- **ChatGPT assistance:** Helped with some code changes, tests and documentation. This fork is not an official release by Melos, Apple or OpenAI.
 
 ### Building on Windows
 

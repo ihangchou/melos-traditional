@@ -2,7 +2,7 @@
 
 > **非官方社群 fork。** 本專案基於 [Yourkaikai/Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 繼續開發。感謝 Yourkaikai、AmorFate 與所有上游貢獻者，保留上游歷史、作者與授權聲明。此分支的部分程式修改、測試與文件由 **ChatGPT 輔助完成**，並非 Melos、Apple 或 OpenAI 的官方產品或發布。
 
-[English](README.en-US.md) · [分支變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md)
+[English (UK)](README.en-GB.md) · [分支變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md)
 
 ## 分支功能
 

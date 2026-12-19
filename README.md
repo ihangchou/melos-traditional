@@ -8,9 +8,19 @@
 
 ### 下載 Windows x64 預覽版
 
-[下載安裝程式](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [發佈說明、SHA-256 與原始碼](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+[**下載安裝程式（.exe，約 104 MB）**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [發佈說明](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
 
-安裝前請先從系統匣退出正在執行的 Melos，再雙擊下載的 .exe。安裝包未簽章。需要的系統元件和驗證方法見發佈說明。
+1. 用 **Windows 10 1809 或更新版本的 x64 電腦**。先退出正在執行的 Melos，再雙擊下載的安裝檔。安裝程式未簽章；若 Windows 阻擋，請不要關閉系統防護。
+2. 啟動 Melos，再開啟已登入的 Windows 版 Apple Music 並播放一首歌。安裝包自帶 .NET 與日、韓、粵語發音工具，不用自己裝 Python。
+3. 要看到下方截圖的樣式，在 Melos 設定開啟 **「顯示獨立桌面卡片」**，樣式選 **「寬幅旗艦」**。想把中文譯文轉成繁體，再到歌詞設定開啟 **「繁體中文譯文」**。若想讓 Melos 跟著 Apple Music 開啟，請在安裝時勾選 **Start Melos with Apple Music when I sign in**。
+
+專輯須有動態封面，Melos 才會載入；同步歌詞、譯文和發音也會因曲目而異。全螢幕 Focus 需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)；若 Windows 提示缺少 Visual C++ 執行階段，請從 [Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) 補裝 x64 版本。隔離安裝與自檢已通過，但尚未在乾淨的 Windows 10、11 各做一次完整實機測試。
+
+| 其他下載 | 用途 |
+| --- | --- |
+| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/SHA256SUMS.txt) | 驗證下載檔案，不是數位簽章 |
+| [對應原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-source.zip) | 對應此安裝包的 fork 原始碼與安裝程式建置腳本 |
+| [第三方原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Third-party-source.zip) | 對應一同發佈的 Python 套件與 TagLibSharp 原始碼 |
 
 ### 介面演示
 
@@ -72,9 +82,11 @@ Stripe 的長句跟著唱到的詞向前捲；放不下的歌名或歌手名稱�
 
 ### 貢獻者與致謝
 
-- **此分支：** [I-hang Chou（@ihangchou）](https://github.com/ihangchou) 維護，提出介面與功能方向。
-- **上游 Melos：** 感謝 [Yourkaikai](https://github.com/Yourkaikai)、AmorFate 與[上游貢獻者](https://github.com/Yourkaikai/Melos/graphs/contributors)。原有提交歷史、版權與授權聲明均保留。
-- **ChatGPT 協作：** 協助部分程式修改、測試和文件。此分支不是 Melos、Apple 或 OpenAI 的官方發布。
+- [I-hang Chou（@ihangchou）](https://github.com/ihangchou) 維護此分支，提出介面與功能方向。
+- 感謝 [Yourkaikai 與 Melos 貢獻者](https://github.com/Yourkaikai/Melos/graphs/contributors)，以及 AF Media Bar 的 AmorFate 和原專案貢獻者。
+- ChatGPT 協助部分程式修改、測試與文件；這不是 Melos、Apple 或 OpenAI 的官方發佈。
+
+[完整致謝與貢獻紀錄](CONTRIBUTORS.md#繁體中文) · [如何參與](CONTRIBUTING.md)
 
 ### 在 Windows 上建置
 
@@ -100,9 +112,19 @@ This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Me
 
 ### Download the Windows x64 preview
 
-[Download the installer](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [Release notes, SHA-256 checksums and sources](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+[**Download the installer (.exe, about 104 MB)**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [Release notes](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
 
-Quit any running Melos from the notification area, then open the downloaded .exe. The installer is unsigned. See the release notes for prerequisites and verification instructions.
+1. Use an **x64 PC running Windows 10 version 1809 or later**. Quit any running Melos, then double-click the downloaded installer. The installer is unsigned; do not disable Windows protection if it blocks the file.
+2. Start Melos, open Apple Music for Windows, sign in and play a track. The installer includes .NET and the Japanese, Korean and Cantonese pronunciation tools, so there is no separate Python installation.
+3. To match the screenshots below, turn on **Show floating desktop card** in Melos and choose the **Widescreen** style. Enable **Traditional Chinese translations** in the lyrics settings if you want Traditional Chinese translations. To launch Melos with Apple Music, select **Start Melos with Apple Music when I sign in** during setup.
+
+Animated artwork loads only when the album has it. Synced lyrics, translations and pronunciation also vary by track. Full-screen Focus requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). If Windows reports that the Visual C++ runtime is missing, get the x64 version from [Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The isolated installation and self-tests passed; fresh Windows 10 and Windows 11 installations have not both been tested end to end.
+
+| Other downloads | What they contain |
+| --- | --- |
+| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/SHA256SUMS.txt) | File integrity checksums, not a digital signature |
+| [Corresponding source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-source.zip) | The exact fork source and installer build scripts |
+| [Third-party source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Third-party-source.zip) | Corresponding sources for the included Python packages and TagLibSharp |
 
 ### Interface preview
 
@@ -132,9 +154,11 @@ Pronunciation guides appear below the original lyrics without replacing them.
 
 ### Contributors and credits
 
-- **This fork:** Maintained by [I-hang Chou (@ihangchou)](https://github.com/ihangchou), who set the direction for the interface and features.
-- **Upstream Melos:** Thanks to [Yourkaikai](https://github.com/Yourkaikai), AmorFate and the [upstream contributors](https://github.com/Yourkaikai/Melos/graphs/contributors). The original commit history, copyright and licence notices are preserved.
-- **ChatGPT assistance:** Helped with some code changes, tests and documentation. This fork is not an official release by Melos, Apple or OpenAI.
+- [I-hang Chou (@ihangchou)](https://github.com/ihangchou) maintains this fork and sets its interface and feature direction.
+- Thanks to [Yourkaikai and the Melos contributors](https://github.com/Yourkaikai/Melos/graphs/contributors), and to AmorFate and the original AF Media Bar contributors.
+- ChatGPT assisted with parts of the code, testing and documentation. This is not an official release from Melos, Apple or OpenAI.
+
+[Full credits and contribution history](CONTRIBUTORS.md#english-uk) · [How to contribute](CONTRIBUTING.md)
 
 ### Building on Windows
 

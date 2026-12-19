@@ -151,20 +151,22 @@ public partial class TaskbarFullPanelWindow
                 : PanelColorFieldPolicy.ResolveCardStage(_snapshot.Artwork, _coverAccent, _coverSecondary,
                     PanelPreferences.VisualTheme, SystemParameters.HighContrast);
             Color? artworkInk = null;
-            if (_snapshot.Artwork is not null && PanelPreferences.VisualTheme == PlayerVisualTheme.Default && !SystemParameters.HighContrast)
+            if (_snapshot.Artwork is { } cover && PanelPreferences.VisualTheme == PlayerVisualTheme.Default)
             {
-                if (useArtworkProgress && field.PrintInk is { } print)
+                var shared = PanelColorFieldPolicy.ResolveSharedAlbumAppearance(cover, useArtworkProgress,
+                    SystemParameters.HighContrast, focus);
+                field = shared.Field;
+                artworkInk = shared.ArtworkInk;
+                if (artworkInk is { } print && field.PrintInk.HasValue)
                 {
-                    artworkInk = primaryForRail = print;
+                    primaryForRail = print;
                     secondary = print;
                     isChromatic = true;
                 }
-                else
-                    artworkInk = extractedRail is { IsChromatic: true } ? primaryForRail : null;
-                field = PanelColorFieldPolicy.FinishAlbumSurface(field, artworkInk);
             }
-            if (focus)
+            else if (focus)
                 field = PanelColorFieldPolicy.Soften(field);
+
             polarityFlip = hadPalette && field.IsLightSurface != previousLightSurface;
             fieldDuration = PaletteMorphDuration(polarityFlip);
             detailDuration = DetailMorphDuration(polarityFlip);
@@ -182,49 +184,11 @@ public partial class TaskbarFullPanelWindow
             if (MediaControlsSection.Width > 0 && HeroDeck.Height > 0)
                 PositionAlbumAccents(MediaControlsSection.Width, HeroDeck.Height, animate);
 
-            // With shared album ink the rail already has the chosen hue. Only reconcile
-            // fallback colors when no chromatic artwork sample reached the lyrics.
-            Color alignedRailPrimary = primaryForRail;
-            Color? alignedRailSecondary = secondary;
-            bool alignedChromatic = isChromatic;
-            if (artworkInk is null && PanelPreferences.VisualTheme == PlayerVisualTheme.Default && followArtwork && _snapshot.Artwork is not null)
-            {
-                if (!field.IsLightSurface)
-                {
-                    var fieldOk = OklchColor.FromColor(field.FieldMid);
-                    var railOk = OklchColor.FromColor(primaryForRail);
-                    if (fieldOk.C >= 0.015)
-                    {
-                        if (!isChromatic || OklchColor.HueDistance(fieldOk.H, railOk.H) > 42.0)
-                        {
-                            alignedRailPrimary = field.LyricSung;
-                            alignedRailSecondary = isChromatic ? primaryForRail : secondary;
-                            alignedChromatic = true;
-                        }
-                    }
-                }
-                else
-                {
-                    // On sunlit paper covers with a gentle focal accent (e.g. terracotta vase on alabaster),
-                    // let the progress rail echo the paper/accent family cleanly.
-                    var peakOk = OklchColor.FromColor(field.LyricPeak);
-                    var railOk = OklchColor.FromColor(primaryForRail);
-                    if (peakOk.C >= 0.030 && (!isChromatic || OklchColor.HueDistance(peakOk.H, railOk.H) > 48.0))
-                    {
-                        alignedRailPrimary = field.LyricPeak;
-                        alignedRailSecondary = secondary;
-                        alignedChromatic = true;
-                    }
-                }
-            }
-
-            // Exact same OKLCH progress-rail pipeline as TaskBarMediaControl.SyncProgressRailColors
+            var (alignedRailPrimary,alignedRailSecondary,alignedChromatic)=PlayerDeckVisualPolicy.AlignAlbumProgress(
+                field,primaryForRail,secondary,isChromatic,
+                artworkInk is null && PanelPreferences.VisualTheme==PlayerVisualTheme.Default && followArtwork && _snapshot.Artwork is not null);
             var rail = CapsuleGlowPolicy.ResolveProgressRailPalette(alignedRailPrimary, alignedRailSecondary, isDarkTheme: true,
                 isChromatic: alignedChromatic, useFocusPalette: focus);
-            var edgeRail = field.IsLightSurface
-                ? CapsuleGlowPolicy.ResolveProgressRailPalette(alignedRailPrimary, alignedRailSecondary, isDarkTheme: false,
-                    isChromatic: alignedChromatic, useFocusPalette: focus)
-                : rail;
 
             // Shared player controls and volume slider resources.
             Color Detail(Color color, double maxLightness) => field.OverlayInk(focus
@@ -273,7 +237,9 @@ public partial class TaskbarFullPanelWindow
             TintSolid("HiFiDockInkStrongBrush", field.DockInkStrong, animate, detailDuration);
             TintSolid("HiFiDockHoverBrush", field.DockHover, animate, detailDuration);
             TintSolid("HiFiDockDividerBrush", field.DockBorder, animate, detailDuration);
-            TintSolid("HiFiContextLyricBrush", field.LyricContext, animate, detailDuration);
+            var readingInk = PanelLyricReadability.Resolve(field);
+            TintSolid("HiFiContextLyricBrush", readingInk.Context, animate, detailDuration);
+            TintSolid("HiFiActiveTranslationBrush", readingInk.Translation, animate, detailDuration);
             TintSolid("HiFiWhisperPillBgBrush", field.IsLightSurface ? Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF) : field.OverlayInk(Color.FromArgb(0x11, 0xF0, 0xF5, 0xFF)), animate, detailDuration);
             TintSolid("HiFiWhisperPillBorderBrush", field.IsLightSurface ? Color.FromArgb(0x22, 0x18, 0x16, 0x14) : field.OverlayInk(Color.FromArgb(0x1A, 0xE6, 0xEE, 0xFA)), animate, detailDuration);
 
@@ -313,32 +279,9 @@ public partial class TaskbarFullPanelWindow
                 animate, detailDuration);
             TintSolid("HiFiPlayOrbInkBrush", field.OrbButtonInk, animate, detailDuration);
 
-            // Bottom-edge optical progress slit mirrors the taskbar capsule's OKLCH progress rail
-            TintSolid("HiFiEdgeTrackBrush", edgeRail.TrackStart, animate, detailDuration);
-            TintGradient("HiFiEdgeProgressFill", [edgeRail.Tail, edgeRail.Body, edgeRail.Tip], animate, detailDuration);
-            TintGradient("HiFiEdgeProgressTipSheen",
-                focus ? [Alpha(edgeRail.Tip, 0), edgeRail.TipSheen] : field.IsLightSurface
-                    ? [Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)]
-                    : [Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF)],
-                animate, detailDuration);
-            var edgeGlowBase = focus ? edgeRail.GlowEnd : edgeRail.Tip;
-            byte edgeGlowPeakA = focus ? edgeRail.GlowEnd.A : (field.IsLightSurface ? (byte)0x38 : (byte)0x84);
-            TintSolid("HiFiEdgeProgressGlow", Alpha(edgeGlowBase, edgeGlowPeakA), animate, detailDuration);
-            TintGradient("HiFiEdgeProgressGlowBrush",
-                [Alpha(edgeGlowBase, 0x00), Alpha(edgeGlowBase, (byte)(edgeGlowPeakA * 0.42)), Alpha(edgeGlowBase, edgeGlowPeakA), Alpha(edgeGlowBase, (byte)(edgeGlowPeakA * 0.62))],
-                animate, detailDuration);
-            TintGradient("HiFiEdgeThumbHaloBrush",
-                [Alpha(edgeGlowBase, edgeGlowPeakA), Alpha(edgeGlowBase, (byte)(edgeGlowPeakA * 0.40)), Alpha(edgeGlowBase, 0x00)],
-                animate, detailDuration);
-            TintSolid("HiFiEdgeHoverPreviewBrush",
-                field.IsLightSurface ? Color.FromArgb(0x18, 0x16, 0x14, 0x13) : Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF),
-                animate, detailDuration);
-            TintSolid("HiFiEdgeHoverTipBrush",
-                field.IsLightSurface ? Color.FromArgb(0x3C, 0x16, 0x14, 0x13) : Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF),
-                animate, detailDuration);
-            TintSolid("HiFiEdgeThumbBrush",
-                field.IsLightSurface ? field.DockInkStrong : Mix(edgeRail.Tip, Colors.White, focus ? 0.45 : 0.72),
-                animate, detailDuration);
+            PlayerDeckVisualPolicy.ApplyEdgeProgress(field,alignedRailPrimary,alignedRailSecondary,alignedChromatic,focus,false,
+                (key,color)=>TintSolid(key,color,animate,detailDuration),
+                (key,colors)=>TintGradient(key,colors,animate,detailDuration));
 
             bool paperCaptions = field.IsLightSurface && PanelPreferences.VisualTheme == PlayerVisualTheme.Default;
             var shade = paperCaptions ? Mix(field.FieldStart, Colors.White, 0.42) : field.OverlayInk(Color.FromRgb(7, 6, 9));
@@ -451,7 +394,7 @@ public partial class TaskbarFullPanelWindow
                 AnimateColor(CardTopSheenStop, GradientStop.ColorProperty, Alpha(reflectedLight, sheenAlpha), animate, fieldDuration);
 
             // Sync kinetic lyric stage, 3D optical lyric drum geometry, & melody stage palettes along the same perceptual OKLCH curve.
-            KineticLyricStage?.ConfigurePalette(field.LyricSung, field.LyricPeak, field.LyricUnsung, field.LyricHalo,
+            KineticLyricStage?.ConfigurePalette(readingInk.Sung, readingInk.Peak, readingInk.Unsung, field.LyricHalo,
                 focus, animate, detailDuration);
             ApplyRestingDrumGeometry();
             bool animateMelodyPalette = animate && ResolvePanelMotion().UseContinuousMotion &&

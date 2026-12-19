@@ -58,9 +58,10 @@ namespace AFMediaBar.ViewModels.Pages
         /// <summary>当前运行实例是否为便携版。 / Whether the running copy is a portable build.</summary>
         public bool IsPortable => _updates.IsPortable;
 
-        public bool CanAutoCheck => !_updates.IsIsolated;
+        public bool BuiltInUpdatesAvailable => !_updates.BuiltInUpdatesDisabled;
+        public bool CanAutoCheck => BuiltInUpdatesAvailable && !_updates.IsIsolated;
         public bool ShowPortableGuide => CanAutoCheck && IsPortable;
-        public string AutoCheckDescription => Translations.Get(CanAutoCheck
+        public string AutoCheckDescription => !BuiltInUpdatesAvailable ? "\u6b64\u5ba2\u88fd\u7248\u5df2\u505c\u7528\u5167\u5efa\u66f4\u65b0\u3002" : Translations.Get(CanAutoCheck
             ? "Update.AutoCheck.Description" : "Update.AutoCheck.Isolated");
 
         [ObservableProperty] private string _updateStatus = string.Empty;
@@ -122,8 +123,8 @@ namespace AFMediaBar.ViewModels.Pages
         {
             UpdatePhase = state.Phase;
             PrimaryAction = UpdatePresentationPolicy.ResolvePrimaryAction(state);
-            UpdateStatus = UpdatePresentationPolicy.ResolveStatusText(state, SettingsManager.Current.Update.LastCheckUtc, DateTimeOffset.UtcNow);
-            UpdateActionText = UpdatePresentationPolicy.ResolvePrimaryActionText(state);
+            UpdateStatus = !BuiltInUpdatesAvailable ? AutoCheckDescription : UpdatePresentationPolicy.ResolveStatusText(state, SettingsManager.Current.Update.LastCheckUtc, DateTimeOffset.UtcNow);
+            UpdateActionText = !BuiltInUpdatesAvailable ? "\u66f4\u65b0\u5df2\u505c\u7528" : UpdatePresentationPolicy.ResolvePrimaryActionText(state);
             IsUpdateProgressIndeterminate =
                 state.Phase == UpdatePhase.Checking ||
                 (state.Phase == UpdatePhase.Verifying && state.ProgressPercent <= 0d);
@@ -182,7 +183,7 @@ namespace AFMediaBar.ViewModels.Pages
         }
 
         private bool CanRunUpdateAction() =>
-            UpdatePresentationPolicy.ResolvePrimaryAction(_updates.CurrentState) != UpdatePrimaryAction.None;
+            BuiltInUpdatesAvailable && UpdatePresentationPolicy.ResolvePrimaryAction(_updates.CurrentState) != UpdatePrimaryAction.None;
 
         [RelayCommand(CanExecute = nameof(CanRunUpdateAction))]
         private async Task RunUpdateActionAsync()

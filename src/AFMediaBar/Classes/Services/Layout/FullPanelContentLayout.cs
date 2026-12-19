@@ -29,8 +29,8 @@ internal readonly record struct FullPanelContentLayout(
         double width = square ? (compact ? 276 : 292) : cover && (transport || lyrics) ? wideWidth : shortWidth;
         double height = !transport && !lyrics ? (compact ? 120 : 132)
             : square ? width + 82
-            : cover ? (compact ? 214 : 224)
-            : lyrics ? (compact ? 228 : 240)
+            : cover ? (lyrics ? (compact ? 246 : 264) : (compact ? 214 : 224))
+            : lyrics ? (compact ? 246 : 264)
             : (compact ? 152 : 164);
 
         return new(cover, transport, sections.AudioControlsVisible, lyrics, square, compact,

@@ -20,7 +20,7 @@ namespace AFMediaBar.Classes.Utils;
 internal static class ArtworkLoader
 {
     private const int DefaultMaxThumbnailSize = 256;
-    private const int MaxExplicitDecodePixelWidth = 512;
+    private const int MaxExplicitDecodePixelWidth = 1024;
     private const int CacheEntryLimit = 4;
 
     private static readonly object CacheGate = new();
@@ -98,7 +98,7 @@ internal static class ArtworkLoader
     /// <param name="thumbnail">缩略图流引用。/ Thumbnail stream reference.</param>
     /// <param name="token">Cancelled on track replacement or timeout.</param>
     internal static async Task<(BitmapImage? Image, int Hash)> ReadThumbnailAsync(
-        IRandomAccessStreamReference thumbnail, CancellationToken token)
+        IRandomAccessStreamReference thumbnail, CancellationToken token, int explicitDecodeCap = 0)
     {
         try
         {
@@ -110,7 +110,7 @@ internal static class ArtworkLoader
             await sourceStream.CopyToAsync(bufferedStream, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             bufferedStream.Position = 0;
-            var image = DecodeThumbnail(bufferedStream, ResolveDecodePixelWidth(), out var hash, token);
+            var image = DecodeThumbnail(bufferedStream, explicitDecodeCap > 0 ? explicitDecodeCap : ResolveDecodePixelWidth(), out var hash, token);
             return (image, hash);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

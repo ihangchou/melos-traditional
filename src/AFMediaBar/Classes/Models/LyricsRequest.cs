@@ -34,4 +34,6 @@ public sealed record LyricsRequest(
 {
     // Positive only when the QQ Music session supplied a track number.
     internal long QQTrackNumber { get; init; }
+    internal bool RequireJapaneseOriginal { get; init; }
+    internal bool RequireChineseOriginal { get; init; }
 }

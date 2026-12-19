@@ -11,6 +11,9 @@ namespace AFMediaBar.Views.Windows;
 public partial class TaskbarFullPanelWindow
 {
     private bool _updatingPanelLyricsToggle;
+    private readonly ManualLyricBrowse _manualLyricBrowse = new();
+    private System.Windows.Threading.DispatcherTimer? _manualBrowseTimer;
+    private bool _wasManualBrowsing;
     private bool _panelLyricSweepIncomplete;
     private PanelLyricRows _panelLyricRows;
     private LyricsLanguageMode _panelLyricLanguageMode = LyricsLanguageMode.Bilingual;
@@ -20,6 +23,7 @@ public partial class TaskbarFullPanelWindow
     private LyricDisplayContent _cachedResolvedActiveContent;
     private bool _hasCachedResolvedActiveContent;
     private bool? _lastContextCanSeek;
+    private double? _activeLyricSeekSeconds;
     private double? _prevLyricSeekSeconds;
     private double? _nextLyricSeekSeconds;
     private double? _next2LyricSeekSeconds;
@@ -55,6 +59,7 @@ public partial class TaskbarFullPanelWindow
         if (_isClosing || _panelLyricMotionDisposed || PanelCurrentLyric is null) return;
         if (!PanelPreferences.LyricsVisible)
         {
+            ResetManualLyricBrowse();
             _lyricPresenter.Update(null, 0);
             _lastPanelLyric = string.Empty;
             _panelActiveTimingLine = null;
@@ -67,11 +72,22 @@ public partial class TaskbarFullPanelWindow
         var now = DateTimeOffset.UtcNow;
         var position = ResolvePanelLyricPosition(now);
         var document = _snapshot.Lyrics?.Document;
+        bool readingText = document?.SyncType == LyricsSyncType.Unsynced;
+        if (readingText) position = 0;
         var update = _lyricPresenter.Update(_snapshot.Lyrics, position);
-        var line = string.IsNullOrWhiteSpace(update.Text) ? null : update.CurrentLine;
+        var manualLine = _manualLyricBrowse.Current(document, now,out bool browseIdleReturned);
+        bool browsing = manualLine is not null;
+        var line = manualLine ?? (string.IsNullOrWhiteSpace(update.Text) ? null : update.CurrentLine);
+        if (browsing) position = manualLine!.Start + .001;
+        bool browseChanged = browsing != _wasManualBrowsing;
+        _wasManualBrowsing = browsing;
+        if(!browsing && browseChanged) _manualBrowseTimer?.Stop();
+        if(browseIdleReturned) AppLogService.Current?.Info("Lyrics","Manual lyric browse returned to the live playback after six seconds idle.");
+
         var languageMode = LyricLanguagePresentationPolicy.OutsideCapsule(SettingsManager.Current.LyricsLanguageMode);
         var melodyMode = PanelMelodyPolicy.ResolveMode(
             _snapshot.IsConnected, PanelPreferences.LyricsVisible, document, line, position, _snapshot.Duration, out _melodyInterval);
+        if (browsing) melodyMode = PanelMelodyStageMode.Hidden;
         bool preview = melodyMode is PanelMelodyStageMode.Interlude or PanelMelodyStageMode.VocalLeadIn;
         bool animateCue = preview && PanelPreferences.InterludeStyle != PanelMelodyStyle.Off &&
             ResolvePanelMotion().UseContinuousMotion && PanelMotionStrength > 0 && !SystemParameters.HighContrast;
@@ -87,7 +103,7 @@ public partial class TaskbarFullPanelWindow
         }
         else
         {
-            activeResolved = LyricLanguagePresentationPolicy.ResolveLine(line, languageMode);
+            activeResolved = LyricLanguagePresentationPolicy.ResolveLine(line, languageMode, multiline: true);
             _cachedResolvedActiveLine = line;
             _cachedResolvedLanguageMode = languageMode;
             _cachedResolvedActiveContent = activeResolved;
@@ -108,18 +124,18 @@ public partial class TaskbarFullPanelWindow
         bool motionAllowed = ResolvePanelMotion().UseDecorativeEffects && PanelMotionStrength > 0 && !SystemParameters.HighContrast;
         // 放宽播放器进度轮询常见的微幅回抖容差（-0.35s），避免原文歌词正常顺播切句被误判为中断而丢失滚轮动效。
         // Tolerate small polling clock jitter (-0.35s) from SMTC/QQ/NetEase/MusicPlayer2 so normal sentence transitions keep rolling smoothly.
-        bool playbackContinuous = PanelLyricPlaying && !PanelLyricSeeking && step >= -0.35 && step <= 4.5 && motionAllowed;
+        bool playbackContinuous = !browsing && !browseChanged && PanelLyricPlaying && !PanelLyricSeeking && step >= -0.35 && step <= 4.5 && motionAllowed;
         bool interrupted = !sameTrack || !playbackContinuous;
         bool allowMelodyTransition = (sameTrack || lyricsArrived) && playbackContinuous;
         bool wasShowingMelody = ShowsMelody;
         bool inlineOutro = melodyMode == PanelMelodyStageMode.Outro &&
             PanelPreferences.InterludeStyle == PanelMelodyStyle.Dots && PanelPreferences.DotsInLyricLine;
-        bool changed = update.Changed || !sameTrack || languageChanged || text != _lastPanelLyric ||
+        bool changed = (!browsing && update.Changed) || browseChanged || (browsing && !ReferenceEquals(line,_panelLyricLine)) || !sameTrack || languageChanged || text != _lastPanelLyric ||
             preview != EmphasizesNextLyric || inlineOutro != ShowsOutroLyric;
         if (changed)
         {
             var rows = inlineOutro ? ResolveOutroRows(document!) :
-                ResolveContextLyricLines(document, update.CurrentLine, position);
+                ResolveContextLyricLines(document, browsing ? line : update.CurrentLine, position);
             bool forwardAdjacent = !interrupted && !languageChanged && !preview && !EmphasizesNextLyric && step >= -0.35 &&
                 line is not null && line == _panelLyricRows.Next && line != _panelLyricLine;
             bool leavingPreviewIntoNext = !interrupted && !languageChanged && !preview && EmphasizesNextLyric &&
@@ -131,13 +147,13 @@ public partial class TaskbarFullPanelWindow
                 ? -1
                 : 1;
             var displayLine = inlineOutro ? null : preview ? rows.Next : line;
-            var displayResolved = LyricLanguagePresentationPolicy.ResolveLine(displayLine, languageMode);
+            var displayResolved = LyricLanguagePresentationPolicy.ResolveLine(displayLine, languageMode, multiline: true);
             bool previewEntry = !interrupted && !languageChanged && preview && !EmphasizesNextLyric && step >= -0.35 &&
                 displayLine is not null && displayLine == _panelLyricRows.Next && _panelLyricLine is not null;
             bool firstLineEntrance = sameTrack && !languageChanged && playbackContinuous && !advance && !previewEntry && !preview &&
                 displayLine is not null && _panelLyricLine is null;
-            bool smoothJump = sameTrack && !languageChanged && motionAllowed && !advance && !previewEntry && !preview &&
-                !_isSeeking && displayLine is not null &&
+            bool smoothJump = !browsing && (!browseChanged || browseIdleReturned) && sameTrack && !languageChanged && motionAllowed && !advance && !previewEntry && !preview &&
+                !PanelLyricSeeking && displayLine is not null &&
                 ((_panelLyricLine is not null && displayLine != _panelLyricLine) || firstLineEntrance);
             if (preview) accessibleText = displayResolved.PrimaryText;
             if (inlineOutro) accessibleText = string.Empty; // Already exposed by the previous lyric row.
@@ -289,13 +305,20 @@ public partial class TaskbarFullPanelWindow
         return new PanelLyricRows(prev, next, prev is null ? next2 : next is null ? prev2 : null);
     }
 
+    private bool _panelHanReading;
     private void ApplyContextLyricLines(PanelLyricRows rows, LyricLine? currentLine)
     {
         _panelLyricRows = rows;
         _reserveMelodyRows = currentLine is null || ReferenceEquals(currentLine, rows.Next);
         var languageMode = LyricLanguagePresentationPolicy.OutsideCapsule(SettingsManager.Current.LyricsLanguageMode);
 
-        var prevContent = LyricLanguagePresentationPolicy.ResolveLine(rows.Previous, languageMode);
+        var basis = TryFindResource("AppPlayerTextFontFamily") as System.Windows.Media.FontFamily ?? SystemFonts.MessageFontFamily;
+        var document = _snapshot.Lyrics?.Document;
+        LocalizedLyricTypography.Apply(PanelPrevLyric, basis, LocalizedLyricTypography.ScriptFor(rows.Previous?.Text, document));
+        LocalizedLyricTypography.Apply(PanelNextLyric, basis, LocalizedLyricTypography.ScriptFor(rows.Next?.Text, document));
+        LocalizedLyricTypography.Apply(PanelNext2Lyric, basis, LocalizedLyricTypography.ScriptFor(rows.Edge?.Text, document));
+        LocalizedLyricTypography.Apply(PanelCurrentLyric, basis, LocalizedLyricTypography.ScriptFor(currentLine?.Text, document));
+        var prevContent = LyricLanguagePresentationPolicy.ResolveLine(rows.Previous, languageMode, multiline: true);
         PanelPrevLyric.Text = prevContent.PrimaryText;
         if (PanelPrevSubLyric is not null)
         {
@@ -306,7 +329,7 @@ public partial class TaskbarFullPanelWindow
             ? Visibility.Visible
             : Visibility.Hidden;
 
-        var nextContent = LyricLanguagePresentationPolicy.ResolveLine(rows.Next, languageMode);
+        var nextContent = LyricLanguagePresentationPolicy.ResolveLine(rows.Next, languageMode, multiline: true);
         PanelNextLyric.Text = nextContent.PrimaryText;
         if (PanelNextSubLyric is not null)
         {
@@ -317,7 +340,7 @@ public partial class TaskbarFullPanelWindow
             ? Visibility.Visible
             : Visibility.Hidden;
 
-        var next2Content = LyricLanguagePresentationPolicy.ResolveLine(rows.Edge, languageMode);
+        var next2Content = LyricLanguagePresentationPolicy.ResolveLine(rows.Edge, languageMode, multiline: true);
         PanelNext2Lyric.Text = next2Content.PrimaryText;
         PanelNext2SubLyric.Text = next2Content.SecondaryText;
         PanelNext2SubLyric.Visibility = next2Content.SecondaryText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -325,10 +348,15 @@ public partial class TaskbarFullPanelWindow
             ? Visibility.Visible
             : Visibility.Hidden;
 
-        var activeContent = LyricLanguagePresentationPolicy.ResolveLine(currentLine, languageMode);
+        var activeContent = LyricLanguagePresentationPolicy.ResolveLine(currentLine, languageMode, multiline: true);
         PanelTranslationLyric.Text = activeContent.SecondaryText;
+        PanelTranslationLyric.Height = double.NaN;
         PanelTranslationLyric.Visibility = activeContent.SecondaryText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        _panelHanReading=HanLyricReading.Use(document,activeContent.PrimaryText,prevContent.PrimaryText,nextContent.PrimaryText,
+            activeContent.SecondaryText,prevContent.SecondaryText,nextContent.SecondaryText) &&
+            string.IsNullOrWhiteSpace(next2Content.SecondaryText);
+        KineticLyricStage.UseHanReadingTypography=_panelHanReading;
         ApplyAdaptiveLyricDrumSpacing();
         SyncDrumOpticalVisibility();
     }
@@ -361,16 +389,17 @@ public partial class TaskbarFullPanelWindow
         Next2LyricHost.Visibility = !_reserveMelodyRows && _panelLyricRows.Edge is not null ? Visibility.Visible : Visibility.Collapsed;
 
         // Keep the paired lines together, even if one neighbouring translation is missing.
-        double gap = bilingual ? (compact ? 6 : 9) : (compact ? 12 : 16);
-        double contextHeight = bilingual ? (compact ? 29 : 31) : 20;
-        PanelLyricViewport.Height = compact ? 25 : 27;
+        double gap = bilingual ? (compact ? 4 : 6) : _panelHanReading ? HanLyricReading.Gap : (compact ? 9 : 11);
+        double contextHeight = bilingual ? (compact ? 29 : 31) : _panelHanReading ? HanLyricReading.ContextHeight : 20;
+        PanelLyricViewport.MinHeight = compact ? 25 : 27;
         PanelPrevLyric.FontSize = PanelNextLyric.FontSize = PanelNext2Lyric.FontSize =
-            bilingual ? (compact ? 12.5 : 13) : 14.5;
+            bilingual ? (compact ? 13.5 : 14.5) : _panelHanReading ? HanLyricReading.ContextSize : 15.0;
         PanelPrevLyric.LineStackingStrategy = PanelNextLyric.LineStackingStrategy =
             PanelNext2Lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         PanelPrevLyric.LineHeight = PanelNextLyric.LineHeight = PanelNext2Lyric.LineHeight =
-            bilingual ? (compact ? 16 : 17) : 20;
-        PanelPrevSubLyric.LineHeight = PanelNextSubLyric.LineHeight = PanelNext2SubLyric.LineHeight = compact ? 12 : 13;
+            bilingual ? (compact ? 17 : 18) : _panelHanReading ? HanLyricReading.ContextHeight : 20;
+        PanelPrevSubLyric.LineHeight = PanelNextSubLyric.LineHeight = PanelNext2SubLyric.LineHeight = compact ? 14 : 15;
+        PanelTranslationLyric.FontSize = compact ? 12 : 13;
         PrevLyricHost.MinHeight = NextLyricHost.MinHeight = Next2LyricHost.MinHeight = contextHeight;
         PrevLyricHost.Margin = new Thickness(0, 0, tail ? 0 : 32, gap);
         LiveLyricsCard.Margin = new Thickness(0, 0, head ? 32 : 0, 0);
@@ -391,6 +420,9 @@ public partial class TaskbarFullPanelWindow
     {
         _lastContextCanSeek = _snapshot.CanSeek;
         bool canSeekLyric = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced;
+        _activeLyricSeekSeconds = canSeekLyric && !EmphasizesNextLyric ? _panelLyricLine?.Start : null;
+        ActiveLyricSeekButton.IsEnabled = _activeLyricSeekSeconds.HasValue;
+        ActiveLyricSeekButton.Visibility = _activeLyricSeekSeconds.HasValue ? Visibility.Visible : Visibility.Collapsed;
         _prevLyricSeekSeconds = canSeekLyric ? _panelLyricRows.Previous?.Start : null;
         _nextLyricSeekSeconds = canSeekLyric ? _panelLyricRows.Next?.Start : null;
         _next2LyricSeekSeconds = canSeekLyric ? _panelLyricRows.Edge?.Start : null;
@@ -440,6 +472,8 @@ public partial class TaskbarFullPanelWindow
             PanelNext2LyricButton.IsEnabled = false;
             PanelNext2LyricButton.Visibility = Visibility.Hidden;
         }
+        _activeLyricSeekSeconds = null;
+        ActiveLyricSeekButton.Visibility = Visibility.Collapsed;
         _prevLyricSeekSeconds = null;
         _nextLyricSeekSeconds = null;
         _next2LyricSeekSeconds = null;
@@ -448,6 +482,11 @@ public partial class TaskbarFullPanelWindow
         _cachedResolvedActiveLine = null;
         ApplyAdaptiveLyricDrumSpacing();
         SyncDrumOpticalVisibility();
+    }
+
+    private async void PanelActiveLyricButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_buttonPress.LyricsForClick.Current is { } target) await CommitSeekAsync(target);
     }
 
     private async void PanelPrevLyricButton_Click(object sender, RoutedEventArgs e)
@@ -470,6 +509,12 @@ public partial class TaskbarFullPanelWindow
 
     private void UpdatePanelLyricHighlight(double position)
     {
+        if (_wasManualBrowsing)
+        {
+            KineticLyricStage.SetProgress(null, false, false, 0);
+            _panelLyricSweepIncomplete = false;
+            return;
+        }
         bool continuous = ResolvePanelMotion().UseContinuousMotion && !SystemParameters.HighContrast;
         bool highlight = SettingsManager.Current.LyricsSyllableHighlightEnabled &&
             _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced;
@@ -529,6 +574,7 @@ public partial class TaskbarFullPanelWindow
         DisposePanelLyricMotion();
         PanelCurrentLyric.BeginAnimation(OpacityProperty, null);
         ClearContextLyricLines();
-        _lyricPresenter.Update(null, 0);
+        ResetManualLyricBrowse();
+            _lyricPresenter.Update(null, 0);
     }
 }

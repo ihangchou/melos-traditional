@@ -134,6 +134,12 @@ public sealed class FocusLyricsWindow : Window
     private readonly WebView2 _browser;
     private readonly DispatcherTimer _occlusionTimer;
     private readonly DispatcherTimer _stateAckRetryTimer;
+    private DispatcherTimer? _songWaveformTimer;
+    private SongWaveformCapture? _songWaveform;
+    private readonly float[] _songWaveformValues = new float[SongWaveformCapture.ValueCount];
+    private bool _pageWantsWaveform;
+    private bool _waveformSent;
+    private long _waveformSentTrackId;
     private readonly FocusStateDeliveryCoordinator _delivery = new(MaxStateAckRetries);
     private HwndSource? _hwndSource;
     private CoreWebView2? _core;
@@ -143,6 +149,7 @@ public sealed class FocusLyricsWindow : Window
     private BitmapSource? _sleeveSource;
     private string _sleeveData = "";
     private string? _sleeveAccent;
+    private string[]? _sleevePalette;
     private bool _sleeveChanged;
     private PlaybackIdentity _displayedTrack;
     private long _trackId;
@@ -151,6 +158,7 @@ public sealed class FocusLyricsWindow : Window
         ? DwmUseImmersiveDarkMode
         : DwmUseImmersiveDarkModeLegacy;
     private bool _fullScreen = true;
+    private bool _desktopPlayer;
     private bool _hasMultipleMonitors;
     private bool _placementQueued;
     private bool _backgroundPruned;
@@ -174,12 +182,13 @@ public sealed class FocusLyricsWindow : Window
     internal static string BrowserDataFolder => Path.Combine(
         SettingsPersistenceService.ResolveDefaultDataDirectory(), "FocusWebView2");
 
-    private FocusLyricsWindow(MediaSessionService media)
+    private FocusLyricsWindow(MediaSessionService media, bool desktopPlayer)
     {
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Animated);
         _media = media;
+        _desktopPlayer = desktopPlayer;
         _pruneCoordinator = MemoryPruneCoordinator.Current;
         RefreshMonitorCount();
         SetResourceReference(TitleProperty, "Loc.Panel.Utility.FocusLyrics");
@@ -304,11 +313,20 @@ public sealed class FocusLyricsWindow : Window
     /// </summary>
     /// <param name="media">当前媒体会话服务。/ Active media session service.</param>
     /// <param name="targetMonitor">可选目标显示器信息。/ Optional destination monitor.</param>
-    public static void Open(MediaSessionService media, MonitorUtil.MonitorInfo? targetMonitor = null)
+    public static void Open(MediaSessionService media, MonitorUtil.MonitorInfo? targetMonitor = null, bool desktopPlayer = false, Action? desktopPlayerClosed = null)
     {
         if (_current is { } existing)
         {
+            if (desktopPlayerClosed is not null) existing.Closed += (_, _) => desktopPlayerClosed();
+            bool layoutChanged = existing._desktopPlayer != desktopPlayer;
+            existing._desktopPlayer = desktopPlayer;
+            if (desktopPlayer && !existing._fullScreen)
+            {
+                existing._fullScreen = true;
+                existing.PlaceOnMonitor(targetMonitor ?? MonitorUtil.GetMonitor(new WindowInteropHelper(existing).Handle), frameChanged: true);
+            }
             existing.RefreshMonitorCount();
+            if (layoutChanged) existing._core?.Navigate(existing.BuildPageAddress());
             if (targetMonitor is { monitorArea: { Width: > 0, Height: > 0 } } explicitTarget)
             {
                 existing.MoveToMonitor(explicitTarget);
@@ -335,8 +353,9 @@ public sealed class FocusLyricsWindow : Window
         var monitor = targetMonitor is { monitorArea: { Width: > 0, Height: > 0 } } requested
             ? requested
             : SelectStartupMonitor();
-        var window = new FocusLyricsWindow(media);
+        var window = new FocusLyricsWindow(media, desktopPlayer);
         _current = window;
+        if (desktopPlayerClosed is not null) window.Closed += (_, _) => desktopPlayerClosed();
         // Move the HWND first so WPF initializes the child browser at the target display's DPI.
         new WindowInteropHelper(window).EnsureHandle();
         window.PlaceOnMonitor(monitor);
@@ -608,8 +627,7 @@ public sealed class FocusLyricsWindow : Window
             _core.NavigationCompleted += OnNavigationCompleted;
             _core.WebMessageReceived += OnWebMessage;
             _core.ProcessFailed += OnProcessFailed;
-            string initialTier = Uri.EscapeDataString(HardwarePerformanceTierPolicy.CurrentBudget.FocusTierName ?? "high");
-            _core.Navigate($"{PageUrl}?tier={initialTier}&lang={FocusLocale}");
+            _core.Navigate(BuildPageAddress());
             if (ShouldSuspendBrowser)
                 SyncBrowserSuspension();
         }
@@ -627,6 +645,12 @@ public sealed class FocusLyricsWindow : Window
         }
     }
 
+    private string BuildPageAddress()
+    {
+        string tier = Uri.EscapeDataString(HardwarePerformanceTierPolicy.CurrentBudget.FocusTierName ?? "high");
+        return $"{PageUrl}?v=20261219-handshake-v2-jyutping-artist-marquee&tier={tier}&lang={FocusLocale}{(_desktopPlayer ? "&layout=desktop-player" : "")}";
+    }
+
     private static bool IsFocusPage(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) &&
         string.Equals(uri.GetLeftPart(UriPartial.Path), PageUrl, StringComparison.OrdinalIgnoreCase);
@@ -639,6 +663,8 @@ public sealed class FocusLyricsWindow : Window
             return;
         }
 
+        StopSongWaveform();
+        _pageWantsWaveform = false;
         // A reload replaces the JS listener even when its URL has not changed.
         _stateAckRetryTimer.Stop();
         _delivery.BeginNavigation(e.NavigationId);
@@ -771,6 +797,11 @@ public sealed class FocusLyricsWindow : Window
                         PublishState(forceFullState: true);
                     }
                     break;
+                case "waveformVisibility" when IsPageReady:
+                    _pageWantsWaveform = message.TryGetProperty("visible", out var waveVisible) &&
+                        waveVisible.ValueKind == JsonValueKind.True;
+                    SyncSongWaveform();
+                    break;
                 case "stateAck":
                     if (message.TryGetProperty("stateSeq", out var ackSeqProp) &&
                         ackSeqProp.ValueKind == JsonValueKind.Number &&
@@ -818,6 +849,14 @@ public sealed class FocusLyricsWindow : Window
                     break;
                 case "window-switch-monitor":
                     _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(SwitchToNextMonitor));
+                    break;
+                case "skipPrevious" when _desktopPlayer && snapshot is { IsConnected: true, CanSkipPrevious: true } &&
+                    MatchesDisplayedTrack(message, snapshot):
+                    await _media.SkipPreviousAsync();
+                    break;
+                case "skipNext" when _desktopPlayer && snapshot is { IsConnected: true, CanSkipNext: true } &&
+                    MatchesDisplayedTrack(message, snapshot):
+                    await _media.SkipNextAsync();
                     break;
                 case "togglePlayback" when snapshot is { IsConnected: true, CanPlayPause: true } &&
                     MatchesDisplayedTrack(message, snapshot):
@@ -1121,6 +1160,7 @@ public sealed class FocusLyricsWindow : Window
         var version = ++_suspendVersion;
         if (ShouldSuspendBrowser)
         {
+            StopSongWaveform();
             _delivery.OnSuspensionChanged(shouldSuspend: true);
             _stateAckRetryTimer.Stop();
             _browser.Visibility = Visibility.Hidden;
@@ -1207,18 +1247,32 @@ public sealed class FocusLyricsWindow : Window
         _sleeveSource = source;
         _sleeveData = "";
         _sleeveAccent = null;
+        _sleevePalette = [];
         _sleeveChanged = true;
         if (source is null) return;
 
         try
         {
             var safe = source.IsFrozen ? source : (BitmapSource)source.GetAsFrozen();
-            var (data, pigment) = await Task.Run(() =>
-                (EncodeSleeve(safe), CapsuleGlowPolicy.ExtractArtworkProgressColors(safe)));
+            var (data, pigment, palette) = await Task.Run(() =>
+            {
+                var extracted = CapsuleGlowPolicy.ExtractArtworkProgressColors(safe);
+                var albumField = BuildFullScreenAlbumPalette(safe);
+                // Colour delivery should not depend on successful JPEG encoding.
+                string sleeve;
+                try { sleeve = EncodeSleeve(safe); }
+                catch (Exception ex)
+                {
+                    AppLogService.Current?.Warn("FocusLyrics", ex.Message);
+                    sleeve = "";
+                }
+                return (sleeve, extracted, albumField);
+            });
             if (_closed || !ReferenceEquals(source, _sleeveSource)) return;
             _sleeveData = data;
             _sleeveAccent = pigment is { IsChromatic: true } colors
                 ? $"#{colors.Primary.R:X2}{colors.Primary.G:X2}{colors.Primary.B:X2}" : null;
+            _sleevePalette = palette;
             _sleeveChanged = true;
             PublishState();
         }
@@ -1227,6 +1281,15 @@ public sealed class FocusLyricsWindow : Window
             // An unreadable album image must never interrupt lyrics.
             if (!_closed) AppLogService.Current?.Warn("FocusLyrics", ex.Message);
         }
+    }
+
+    internal static string[] BuildFullScreenAlbumPalette(BitmapSource source)
+    {
+        var field = PanelColorFieldPolicy.ResolveSharedAlbumAppearance(source, BitmapHelper.UseAlbumArtAsAccentColor).Field;
+        static string HtmlColor(Color colour) => $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+        return [HtmlColor(field.FieldStart), HtmlColor(field.FieldMid), HtmlColor(field.FieldEnd),
+            HtmlColor(field.Orb1Core), HtmlColor(field.Orb2Core), HtmlColor(field.Orb3Core),
+            HtmlColor(field.LyricSung), HtmlColor(field.DockInkStrong)];
     }
 
     internal static string EncodeSleeve(BitmapSource source)
@@ -1255,9 +1318,11 @@ public sealed class FocusLyricsWindow : Window
             ? 0 : snapshot.PlaybackRate > 0 ? snapshot.PlaybackRate : 1;
         if (!IsSameRecording(snapshot))
         {
+            StopSongWaveform();
             _displayedTrack = PlaybackIdentity.From(snapshot);
             _trackId++;
         }
+        SyncSongWaveform();
         RefreshSleeve(snapshot.IsConnected ? snapshot.Artwork as BitmapSource : null);
         var presentation = _cachedPresentation ??= BuildPresentationPayload(SettingsManager.Current);
         var state = new FocusState(_trackId, snapshot.Title, snapshot.Artist, snapshot.IsConnected, snapshot.IsPlaying,
@@ -1265,6 +1330,9 @@ public sealed class FocusLyricsWindow : Window
             snapshot.Duration, rate, _fullScreen, !_fullScreen && WindowState == WindowState.Maximized, _hasMultipleMonitors)
         {
             Locale = FocusLocale,
+            ReadingLyrics = snapshot.Lyrics?.Document.SyncType == LyricsSyncType.Unsynced,
+            WaveformEnabled = SongWaveformEnabled,
+            CanSkipPrevious = snapshot.CanSkipPrevious, CanSkipNext = snapshot.CanSkipNext,
             PositionLimit = snapshot.AppleMusicClock?.Limit,
             PerformanceTier = HardwarePerformanceTierPolicy.CurrentBudget.FocusTierName,
             BilingualEnabled = presentation.BilingualEnabled,
@@ -1297,19 +1365,18 @@ public sealed class FocusLyricsWindow : Window
         var sequencedState = state with { StateSeq = stateSeq };
         var message = sendLyrics ? sequencedState with
         {
-            Lyrics = (lyrics?.Lines ?? []).Select(line => new
+            Lyrics = (lyrics?.Lines ?? []).Select(line =>
             {
-                line.Text,
-                line.Start,
-                line.End,
-                Words = line.Words.Count > 0 ? line.Words : null,
-                Translation = ResolveFocusLineTranslation(line)
+                var displayed = LyricOriginalOrthography.Display(line, SettingsManager.Current.TraditionalChineseTranslations, lyrics);
+                return new { displayed.Text, displayed.Start, displayed.End,
+                    Words = displayed.Words.Count > 0 ? displayed.Words : null,
+                    Translation = ResolveFocusLineTranslation(line) };
             })
         } : sequencedState;
         try
         {
             if (_sleeveChanged || sendLyrics)
-                message = message with { Sleeve = _sleeveData, SleeveAccent = _sleeveAccent };
+                message = message with { Sleeve = _sleeveData, SleeveAccent = _sleeveAccent, SleevePalette = _sleevePalette };
             _core.PostWebMessageAsJson(JsonSerializer.Serialize(message, JsonOptions));
         _sleeveChanged = false;
             var sendDecision = _delivery.RecordStateSent(requiresAck: sendLyrics, newDocument: newDocument);
@@ -1325,6 +1392,97 @@ public sealed class FocusLyricsWindow : Window
         }
     }
 
+    private static bool SongWaveformEnabled =>
+        SettingsManager.Current.FullPanelPresentation.MelodyStyle is not (PanelMelodyStyle.Off or PanelMelodyStyle.Dots);
+
+    private bool CanSampleSongWaveform(MediaSnapshot? snapshot) =>
+        !_closed && !_browserDisposed && IsPageReady && IsVisible && _browser.IsVisible &&
+        !ShouldSuspendBrowser && !_suspendInFlight && _core is { IsSuspended: false } &&
+        _pageWantsWaveform && SongWaveformEnabled && !SystemParameters.HighContrast &&
+        SettingsManager.Current.FullPanelPresentation.MotionIntensityPercent > 0 &&
+        snapshot is { IsConnected: true, IsPlaying: true } &&
+        (snapshot.Lyrics?.Document.Lines.Count ?? 0) == 0 &&
+        string.Equals(snapshot.SourceId, AppleMusicTimeline.SourceId, StringComparison.OrdinalIgnoreCase);
+
+    private void SyncSongWaveform()
+    {
+        if (!CanSampleSongWaveform(_media.CurrentSnapshot))
+        {
+            StopSongWaveform();
+            return;
+        }
+
+        if (_songWaveformTimer is null)
+        {
+            _songWaveformTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(40)
+            };
+            _songWaveformTimer.Tick += OnSongWaveformTick;
+        }
+        if (!_songWaveformTimer.IsEnabled) _songWaveformTimer.Start();
+    }
+
+    private void OnSongWaveformTick(object? sender, EventArgs args)
+    {
+        var snapshot = _media.CurrentSnapshot;
+        if (!CanSampleSongWaveform(snapshot))
+        {
+            StopSongWaveform();
+            return;
+        }
+        // Do not allow a late packet to cross recording changes. The state
+        // message remains the only source of playback/lyrics information.
+        if (snapshot is null || !IsSameRecording(snapshot) || _lastState?.TrackId != _trackId)
+        {
+            ClearSongWaveformFrame();
+            return;
+        }
+        if (!(_songWaveform ??= new SongWaveformCapture()).Read(snapshot.SourceId, true, _songWaveformValues))
+        {
+            ClearSongWaveformFrame();
+            return;
+        }
+
+        // A bounded signed envelope, not PCM bytes, is the only audio-derived
+        // material that crosses the bridge; nothing is written to storage.
+        var values = new float[SongWaveformCapture.ValueCount];
+        for (int i = 0; i < values.Length; i++)
+            values[i] = MathF.Round(Math.Clamp(_songWaveformValues[i], -1f, 1f), 3);
+        if (PostSongWaveform(_trackId, values))
+        {
+            _waveformSent = true;
+            _waveformSentTrackId = _trackId;
+        }
+    }
+
+    private bool PostSongWaveform(long trackId, float[]? values)
+    {
+        if (_closed || _browserDisposed || _core is not { IsSuspended: false } core) return false;
+        try
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { Type = "songWaveform", TrackId = trackId, Values = values }, JsonOptions));
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    private void ClearSongWaveformFrame()
+    {
+        if (_waveformSent) PostSongWaveform(_waveformSentTrackId, null);
+        _waveformSent = false;
+    }
+
+    private void StopSongWaveform()
+    {
+        _songWaveformTimer?.Stop();
+        _songWaveform?.Dispose();
+        _songWaveform = null;
+        Array.Clear(_songWaveformValues);
+        ClearSongWaveformFrame();
+    }
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         // The page handles Escape while focused so its open popovers can dismiss first.
@@ -1338,6 +1496,8 @@ public sealed class FocusLyricsWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopSongWaveform();
+        if (_songWaveformTimer is not null) _songWaveformTimer.Tick -= OnSongWaveformTick;
         _closed = true;
         _suspendVersion++;
         _current = null;
@@ -1409,7 +1569,7 @@ public sealed class FocusLyricsWindow : Window
     internal static string? ResolveFocusLineTranslation(LyricLine? line)
     {
         if (line is null) return null;
-        var secondary = LyricLanguagePresentationPolicy.ResolveLine(line, LyricsLanguageMode.Bilingual).SecondaryText;
+        var secondary = LyricLanguagePresentationPolicy.ResolveLine(line, LyricsLanguageMode.Bilingual, multiline: true).SecondaryText;
         var cleaned = LyricsTextParser.CleanSecondaryLyricText(secondary);
         if (string.IsNullOrWhiteSpace(cleaned) || string.Equals(cleaned, line.Text?.Trim(), StringComparison.Ordinal))
             return null;
@@ -1585,6 +1745,10 @@ public sealed class FocusLyricsWindow : Window
         public long StateSeq { get; init; }
         public double? PositionLimit { get; init; }
         public string PerformanceTier { get; init; } = "high";
+        public bool ReadingLyrics { get; init; }
+        public bool WaveformEnabled { get; init; }
+        public bool CanSkipPrevious { get; init; }
+        public bool CanSkipNext { get; init; }
         public bool BilingualEnabled { get; init; }
         public string FontFamilyCss { get; init; } = string.Empty;
         public string LatinFont { get; init; } = string.Empty;
@@ -1595,5 +1759,6 @@ public sealed class FocusLyricsWindow : Window
         public IEnumerable<object>? Lyrics { get; init; }
         public string? Sleeve { get; init; }
         public string? SleeveAccent { get; init; }
+        public string[]? SleevePalette { get; init; }
     }
 }

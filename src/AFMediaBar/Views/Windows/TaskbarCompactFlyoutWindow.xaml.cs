@@ -225,17 +225,11 @@ public partial class TaskbarCompactFlyoutWindow : LayeredGlassWindow, IDisposabl
     /// <summary>菜单任意位置的滚轮都按 2% 调节当前媒体音量。/ Wheel anywhere in the menu adjusts the current media volume by 2%.</summary>
     private void VolumePanel_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Handled)
-            return;
-
         e.Handled = true;
-        if (VolumeSlider.IsEnabled)
-            VolumeWheelRequested?.Invoke(e.Delta);
     }
 
     private void VolumeSlider_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        VolumeWheelRequested?.Invoke(e.Delta);
         e.Handled = true;
     }
 

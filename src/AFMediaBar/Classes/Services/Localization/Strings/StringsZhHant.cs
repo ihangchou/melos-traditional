@@ -66,6 +66,7 @@ internal static class StringsZhHant
         table.Add("Panel.Preferences.AllSettings", "全部設定");
         table.Add("Panel.Preferences.SavedAutomatically", "變更會自動儲存");
         table.Add("Panel.Utility.FocusLyrics", "專注模式");
+        table.Add("Panel.Utility.FullScreenPlayer", "\u5168\u87a2\u5e55\u64ad\u653e\u5668");
         table.Add("Focus.Unavailable", "專注模式未能載入。請檢查 WebView2 執行階段與安裝檔案，再重新開啟。");
         table.Add("Focus.StageInitializationFailed", "歌詞舞台未能啟動。請關閉並重新開啟專注模式。如果仍無法啟動，請重新安裝官方發佈的 Melos。");
         table.Add("Focus.WebView2Missing", "專注模式需要 Microsoft Edge WebView2 執行階段。請從 Microsoft 下載並安裝 Evergreen 執行階段，然後關閉並重新開啟專注模式。");
@@ -294,6 +295,7 @@ internal static class StringsZhHant
         table.Add("Appearance.CjkFont.KaiTi", "楷體");
         table.Add("Appearance.CjkFont.MicrosoftYaHei", "微軟雅黑");
         table.Add("Appearance.CjkFont.NotoSansSc", "Noto Sans SC（內建）");
+        table.Add("Appearance.CjkFont.NotoSansTc", "Noto Sans TC（繁體中文）");
         table.Add("Appearance.CjkFont.SimHei", "黑體");
         table.Add("Appearance.CjkFont.SimSun", "宋體");
         table.Add("Appearance.LatinFont.Inter", "Inter（內建）");
@@ -869,6 +871,7 @@ internal static class StringsZhHant
         table.Add("Lyrics.Separators.Title", "藝術家分隔符");
         table.Add("Lyrics.Source.Kugou", "酷狗音樂");
         table.Add("Lyrics.Source.LRCLIB", "LRCLIB");
+        table.Add("Lyrics.Source.Unison", "Unison");
         table.Add("Lyrics.Source.LocalEmbedded", "內嵌歌詞");
         table.Add("Lyrics.Source.LocalSidecar", "本機 LRC");
         table.Add("Lyrics.Source.LocalText", "本機歌詞 · 估算時間");
@@ -1679,6 +1682,8 @@ internal static class StringsZhHant
         table.Add("Panel.Preferences.HideArtworkHint", "隱藏展開卡片上的專輯封面，以更簡潔的純歌詞卡片展示目前曲目");
         table.Add("Panel.Preferences.CapsuleNextLine", "下句預告");
         table.Add("Panel.Preferences.CapsuleNextLineHint", "在工作列膠囊目前句後方以小字預告下一句；關閉後只顯示目前句");
+        table.Add("Lyrics.Row.TraditionalTranslation.Title", "繁體中文譯文");
+        table.Add("Lyrics.Row.TraditionalTranslation.Description", "在本機以詞組詞典轉換中文譯文；保留原詞、音譯與時間軸。");
         table.Add("Lyrics.Row.LanguageMode.Title", "歌詞語言顯示");
         table.Add("Lyrics.Row.LanguageMode.Description", "「優先中文」僅用於膠囊，卡片保留雙語。專注模式的譯文單獨設定。");
         table.Add("Lyrics.Row.LyricDrum.Title", "展開卡片 3D 歌詞滾輪");

@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:components="clr-namespace:AFMediaBar.Components" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:controls="clr-namespace:AFMediaBar.Components"
         mc:Ignorable="d"
         Title="TaskbarWindow"
@@ -140,35 +140,35 @@
                          Header="{DynamicResource Loc.DisplayModes.CapsuleBackground.SolidColor}" />
             <ui:MenuItem x:Name="CapsuleSpectrumMenuItem" Grid.Row="2" Grid.ColumnSpan="2"
                          Header="{DynamicResource Loc.Quick.Spectrum}" ToolTip="{DynamicResource Loc.Media.Spectrum.Visible.Title}"
-                         Icon="{ui:SymbolIcon DataBarVertical24, FontSize=16}" Style="{StaticResource QuickAction}"
+                         Icon="{components:ApplePlayerGlyph DataBarVertical24, FontSize=16}" Style="{StaticResource QuickAction}"
                          IsCheckable="True" StaysOpenOnClick="True" Click="CapsuleComponentMenuItem_Click" />
             <ui:MenuItem x:Name="CapsuleFavoriteMenuItem" Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2"
                          Header="{DynamicResource Loc.Quick.Favorite}" ToolTipService.ShowOnDisabled="True"
-                         Icon="{ui:SymbolIcon Heart24, FontSize=16}" Style="{StaticResource QuickAction}"
+                         Icon="{components:ApplePlayerGlyph Heart24, FontSize=16}" Style="{StaticResource QuickAction}"
                          IsCheckable="True" StaysOpenOnClick="True" Click="CapsuleComponentMenuItem_Click" />
             <ui:MenuItem x:Name="CapsuleStageMenuItem" Grid.Row="3" Grid.ColumnSpan="2"
                          Header="{DynamicResource Loc.Quick.Stage}" ToolTip="{DynamicResource Loc.Common.CapsuleKineticStage}"
-                         Icon="{ui:SymbolIcon Sparkle24, FontSize=16}" Style="{StaticResource QuickAction}"
+                         Icon="{components:ApplePlayerGlyph Sparkle24, FontSize=16}" Style="{StaticResource QuickAction}"
                          IsCheckable="True" StaysOpenOnClick="True" Click="CapsuleStageMenuItem_Click" />
             <ui:MenuItem Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource QuickAction}"
-                         Header="{DynamicResource Loc.Common.Settings}" Icon="{ui:SymbolIcon Settings24, FontSize=16}"
+                         Header="{DynamicResource Loc.Common.Settings}" Icon="{components:ApplePlayerGlyph Settings24, FontSize=16}"
                          Command="{Binding OpenSettingsCommand}" />
             <ui:MenuItem x:Name="SessionsMenuItem" Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource QuickAction}"
                          IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}"
                          Header="{DynamicResource Loc.Quick.Player}" AutomationProperties.Name="{DynamicResource Loc.Common.SwitchMediaSource}"
-                         Icon="{ui:SymbolIcon MusicNote224, FontSize=16}" />
+                         Icon="{components:ApplePlayerGlyph MusicNote224, FontSize=16}" />
             <ui:MenuItem x:Name="MoreActionsMenuItem" Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource QuickAction}"
-                         Header="{DynamicResource Loc.Quick.More}" Icon="{ui:SymbolIcon MoreHorizontal24, FontSize=16}">
+                         Header="{DynamicResource Loc.Quick.More}" Icon="{components:ApplePlayerGlyph MoreHorizontal24, FontSize=16}">
                 <ui:MenuItem Header="{DynamicResource Loc.Common.ReconnectSmtc}"
-                             Icon="{ui:SymbolIcon PlugConnected24, FontSize=15}" Command="{Binding ReconnectMediaSessionCommand}" />
+                             Icon="{components:ApplePlayerGlyph PlugConnected24, FontSize=15}" Command="{Binding ReconnectMediaSessionCommand}" />
                 <ui:MenuItem Header="{DynamicResource Loc.Common.ReloadTaskbarHost}"
-                             Icon="{ui:SymbolIcon ArrowSync24, FontSize=15}" Click="ReloadTaskbarHostMenuItem_Click" />
+                             Icon="{components:ApplePlayerGlyph ArrowSync24, FontSize=15}" Click="ReloadTaskbarHostMenuItem_Click" />
                 <Separator Style="{StaticResource AfMenuSeparatorStyle}" Margin="10,5" />
-                <ui:MenuItem Header="{DynamicResource Loc.Common.Exit}" Icon="{ui:SymbolIcon Power24, FontSize=15}"
+                <ui:MenuItem Header="{DynamicResource Loc.Common.Exit}" Icon="{components:ApplePlayerGlyph Power24, FontSize=15}"
                              Command="{Binding ExitApplicationCommand}" />
             </ui:MenuItem>
             <ui:MenuItem x:Name="QuickOpenMenuItem" Grid.Row="5" Grid.ColumnSpan="4" Style="{StaticResource QuickAction}"
-                         Header="{DynamicResource Loc.Common.QuickOpen}" Icon="{ui:SymbolIcon Open24, FontSize=15}"
+                         Header="{DynamicResource Loc.Common.QuickOpen}" Icon="{components:ApplePlayerGlyph Open24, FontSize=15}"
                          Visibility="Collapsed" />
         </ContextMenu>
     </Window.ContextMenu>

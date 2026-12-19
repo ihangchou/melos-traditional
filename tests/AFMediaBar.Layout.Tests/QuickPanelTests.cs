@@ -75,7 +75,7 @@ public sealed class QuickPanelTests
             root.UpdateLayout();
             var tokens = FindTokens(panel)!;
             Assert.AreEqual(text.Length, tokens.Children.Count);
-            Assert.AreEqual(panel.CurrentLineWidth, tokens.Children.Cast<TextBlock>().Sum(t => t.DesiredSize.Width),
+            Assert.AreEqual(panel.CurrentLineWidth, tokens.Children.Cast<FrameworkElement>().Sum(t => t.DesiredSize.Width),
                 0.03, $"DPI scale {scale}");
             Assert.AreEqual(0.63, panel.Progress);
             Assert.IsTrue(root.UseLayoutRounding);
@@ -85,12 +85,18 @@ public sealed class QuickPanelTests
         panel.LyricFontFamily = changed;
         Assert.IsFalse(panel.IsMeasureValid);
         root.UpdateLayout();
-        Assert.AreEqual(changed, ((TextBlock)FindTokens(panel)!.Children[0]).FontFamily);
+        Assert.AreEqual(changed, FindTokenText(FindTokens(panel)!.Children[0]).FontFamily);
         Assert.AreEqual(0.63, panel.Progress);
 
-        static StackPanel? FindTokens(DependencyObject element)
+        static TextBlock FindTokenText(DependencyObject element)
         {
-            if (element is StackPanel tokens) return tokens;
+            if (element is TextBlock textBlock) return textBlock;
+            if (element is Grid grid) return grid.Children.OfType<TextBlock>().Single();
+            throw new InvalidOperationException("Token must retain its text mirror");
+        }
+        static WrapPanel? FindTokens(DependencyObject element)
+        {
+            if (element is WrapPanel tokens) return tokens;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
                 if (FindTokens(VisualTreeHelper.GetChild(element, i)) is { } found) return found;
             return null;
@@ -101,7 +107,7 @@ public sealed class QuickPanelTests
     public void Bug475_TransparentChineseSurfacesKeepSmoothGrayscaleStrokes()
     {
         foreach (var path in Directory.GetFiles(Windows, "*.xaml"))
-            Assert.AreEqual("Animated", (string?)XElement.Load(path).Attribute("TextOptions.TextHintingMode"), path);
+            Assert.AreEqual(Path.GetFileName(path) == "DesktopMusicCardWindow.xaml" ? "Fixed" : "Animated", (string?)XElement.Load(path).Attribute("TextOptions.TextHintingMode"), path);
     }
 
     [STATestMethod]

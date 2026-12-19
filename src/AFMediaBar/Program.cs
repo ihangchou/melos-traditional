@@ -16,6 +16,7 @@ internal static class Program
         // 确保旧版 Win10 或缺失运行库导致的早期启动失败也会留下可排查的 crash.log。
         // Install the process-wide crash log guard before any WPF, DI, or XAML type loads,
         // ensuring early startup failures on legacy Win10 or stripped runtimes always leave a crash.log.
+        if (args.Contains("--package-self-test", StringComparer.OrdinalIgnoreCase)) return PackageSmokeCheck.Run();
         StartupCrashLogWriter.InstallGlobalHandlers();
 
         try
@@ -64,7 +65,8 @@ internal static class StartupCrashLogWriter
         "D3DCompiler_47_cor3.dll",
         "PenImc_cor3.dll",
         "vcruntime140_cor3.dll",
-        "WebView2Loader.dll"
+        "WebView2Loader.dll",
+        "opencc_fmmseg_capi.dll"
     ];
 
     private static readonly object WriteGate = new();

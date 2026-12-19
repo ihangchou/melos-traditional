@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:AFMediaBar.Components"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:components="clr-namespace:AFMediaBar.Components" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              FontFamily="{DynamicResource AppPlayerTextFontFamily}"
              FontWeight="{DynamicResource AppTextFontWeight}"
@@ -522,7 +522,7 @@
                                             </Border.Background>
                                         </Border>
                                         <!-- 保留 SongImagePlaceholder 名称与类型以兼容布局引擎与既有显隐契约，视觉改由下方微缩 Hi-Fi 黑胶唱片呈现 -->
-                                        <ui:SymbolIcon Name="SongImagePlaceholder" Symbol="MusicNote220" FontSize="18"
+                                        <components:ApplePlayerIcon x:Name="SongImagePlaceholder" Symbol="MusicNote220" FontSize="18"
                                                        Filled="True" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Opacity="0" IsHitTestVisible="False" />
                                         <local:VinylPlaceholder x:Name="SongImagePlaceholderEmblem"

@@ -1,3 +1,4 @@
+using AFMediaBar.Components;
 using AFMediaBar.Classes.Models;
 using AFMediaBar.Classes.Services;
 using AFMediaBar.Resources;
@@ -17,6 +18,9 @@ public partial class TaskbarFullPanelWindow
     private readonly CancellationTokenSource _interactionLifetime = new();
     private readonly PanelAudioCommandQueue _audioCommandQueue = new();
     private int _seekDispatchVersion;
+    private DateTimeOffset _keepOpenAfterAppleSeekUntil;
+    private bool AppleSeekKeepsPanelOpen => NativeMediaTransport.IsAppleMusic(_snapshot.SourceId) &&
+        DateTimeOffset.UtcNow < _keepOpenAfterAppleSeekUntil;
     private int _keyboardSeekVersion;
     private bool _isKeyboardSeeking;
     private MediaSeekCoordinator.Request? _pointerSeekIntent;
@@ -156,6 +160,8 @@ public partial class TaskbarFullPanelWindow
         // Reserve on capture so a disconnect/reconnect inside a single dispatcher turn retires this drag.
         _pointerSeekIntent = _mediaSessionService.BeginSeekRequest();
         _isSeeking = true;
+        if(GlassSliderMotion.GetNativeScrubFeedback(ProgressSlider))
+            GlassSliderMotion.SetVisualState(ProgressSlider,true,true,true);
         _mediaSessionService.PrewarmSeekTarget();
         if (_seekFeedbackActive) HideAudioFeedback();
         UpdatePointerTime(e.GetPosition(ProgressSlider));
@@ -207,6 +213,7 @@ public partial class TaskbarFullPanelWindow
     {
         if (_snapshot.IsPlaybackChanging || !_snapshot.CanSeek || _snapshot.Duration <= 0 || !double.IsFinite(target)) return;
         SeekCue.Fraction = target / _snapshot.Duration;
+        SeekCue.IsScrubbing = _isSeeking && ReferenceEquals(owner,ProgressSlider);
         long seconds = (long)Math.Max(0, Math.Floor(target));
         if (seconds != _lastHoverTimeSeconds)
         {
@@ -245,6 +252,9 @@ public partial class TaskbarFullPanelWindow
         _seekGrabOffset = 0;
         _lastScrubLyricPreviewTicks = 0;
         if (ProgressSlider.IsMouseCaptured) ProgressSlider.ReleaseMouseCapture();
+        if (SeekCue is not null) SeekCue.IsScrubbing=false;
+        if (GlassSliderMotion.GetNativeScrubFeedback(ProgressSlider))
+            GlassSliderMotion.SetVisualState(ProgressSlider,ProgressSlider.IsMouseOver,false,true);
         if (!ProgressSlider.IsMouseOver) HideCue(ProgressSlider);
     }
 
@@ -325,6 +335,7 @@ public partial class TaskbarFullPanelWindow
             return;
         }
         if (_seekFeedbackActive) HideAudioFeedback();
+        ResetManualLyricBrowse();
         var dispatch = ++_seekDispatchVersion;
         ++_keyboardSeekVersion;
         _isKeyboardSeeking = fromKeyboard;
@@ -370,6 +381,8 @@ public partial class TaskbarFullPanelWindow
         var request = _seekConfirmation.Begin(track, Math.Clamp(position, 0, track.Duration), DateTimeOffset.UtcNow, intent);
         if (request == 0)
             return;
+        if (NativeMediaTransport.IsAppleMusic(track.SourceId))
+            _keepOpenAfterAppleSeekUntil = DateTimeOffset.UtcNow.AddSeconds(4);
         UpdateProgress();
         UpdateLyrics();
         try

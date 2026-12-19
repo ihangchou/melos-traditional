@@ -732,12 +732,12 @@
     </Window.Resources>
 
     <Grid x:Name="SheetMotionRoot">
-        <Border x:Name="SheetShadow" CornerRadius="17" Background="{DynamicResource AfSettingsMenuSurfaceBrush}" IsHitTestVisible="False" SnapsToDevicePixels="False">
+        <Border x:Name="SheetShadow" CornerRadius="20" Background="{DynamicResource AfSettingsMenuSurfaceBrush}" IsHitTestVisible="False" SnapsToDevicePixels="False">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="22" Direction="270" Opacity="0.46" ShadowDepth="6" Color="#000000" />
             </Border.Effect>
         </Border>
-        <Border x:Name="SheetSurface" CornerRadius="17" Background="{DynamicResource AfSettingsMenuSurfaceBrush}"
+        <Border x:Name="SheetSurface" CornerRadius="20" Background="{DynamicResource AfSettingsMenuSurfaceBrush}"
                 BorderThickness="1" BorderBrush="{DynamicResource AfPanelSheetRimBrush}"
                 SnapsToDevicePixels="False">
             <Grid>
@@ -757,7 +757,7 @@
                             ToolTip="{DynamicResource Loc.Settings.Window.Close}"
                             Style="{StaticResource HeaderClose}"
                             Click="Done_Click">
-                            <ui:SymbolIcon FontSize="12" Symbol="Dismiss24" />
+                            <components:ApplePlayerIcon FontSize="12" Symbol="Dismiss24" />
                         </Button>
                         <UniformGrid Columns="3" HorizontalAlignment="Left" Width="246" Margin="-10,0,0,0"
                                      KeyboardNavigation.DirectionalNavigation="Cycle" RadioButton.Checked="Page_Checked"
@@ -1236,7 +1236,7 @@
                                 <Button x:Name="FlyToSecondaryFocusButton" Grid.Column="1" Style="{StaticResource FocusAction}"
                                         Click="FlyToSecondaryFocus_Click">
                                     <DockPanel>
-                                        <ui:SymbolIcon x:Name="FlyToSecondaryFocusIcon" Foreground="{DynamicResource AfSettingsSelectedTextBrush}"
+                                        <components:ApplePlayerIcon x:Name="FlyToSecondaryFocusIcon" Foreground="{DynamicResource AfSettingsSelectedTextBrush}"
                                                        FontSize="14" Symbol="ArrowLeft16" Margin="0,0,6,0" VerticalAlignment="Center" />
                                         <TextBlock x:Name="FlyToSecondaryFocusTitle" TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </DockPanel>
@@ -1244,7 +1244,7 @@
                                 <Button x:Name="StayOnPrimaryFocusButton" Grid.Column="3" Style="{StaticResource FocusAction}"
                                         Click="StayOnPrimaryFocus_Click">
                                     <DockPanel>
-                                        <ui:SymbolIcon Symbol="FullScreenMaximize16" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <components:ApplePlayerIcon Symbol="FullScreenMaximize16" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center" />
                                         <TextBlock x:Name="StayOnPrimaryFocusTitle" TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Button>
@@ -1252,7 +1252,7 @@
                             <Button x:Name="OpenFocusButton" Margin="0,4,0,3" Style="{StaticResource FocusAction}"
                                     Click="OpenFocus_Click" AutomationProperties.Name="{DynamicResource Loc.Panel.Preferences.FullscreenFocus}">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Symbol="FullScreenMaximize16" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <components:ApplePlayerIcon Symbol="FullScreenMaximize16" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource Loc.Panel.Preferences.FullscreenFocus}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>

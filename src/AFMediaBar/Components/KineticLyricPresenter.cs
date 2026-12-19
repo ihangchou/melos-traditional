@@ -38,7 +38,7 @@ public sealed class KineticLyricPresenter : Grid
     private readonly Grid _currentLayer = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     // Snap the line to the window grid, never round each token's advance separately.
     // The ink clock uses the same fractional advances returned by FormattedText.
-    private readonly StackPanel _currentPanel = new()
+    private readonly WrapPanel _currentPanel = new()
     {
         Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = false
     };
@@ -75,6 +75,7 @@ public sealed class KineticLyricPresenter : Grid
     private double _focus = 1;
 
     private double _lastRenderedStageWidth;
+    private double _measuredViewportWidth;
     private readonly RectangleGeometry _horizontalViewportClip = new();
     private bool _maskFadeLeft;
     private bool _maskFadeRight;
@@ -91,9 +92,11 @@ public sealed class KineticLyricPresenter : Grid
     }
 
     private FontFamily? _measuredFamily;
+    private string? _measuredLanguage;
     private double _measuredDpi;
 
     public double CurrentLineWidth => _currentLineWidth;
+    public bool NativeWordSweep { get; set; }
     public double CurrentFontSize => _currentFontSize;
     public double DisplayedFontSize => _currentFontSize * _currentScale.ScaleY;
     public double? Progress => _progress;
@@ -117,7 +120,7 @@ public sealed class KineticLyricPresenter : Grid
         SizeChanged += (_, _) =>
         {
             UpdateViewportClip(ActualWidth, ActualHeight);
-            if (ActualWidth > 40 && Math.Abs(ActualWidth - _lastRenderedStageWidth) > 8 && !string.IsNullOrEmpty(_currentText))
+            if (ActualWidth > 40 && Math.Abs(ActualWidth - _lastRenderedStageWidth) > (WrapLongLyrics ? 0.5 : 8) && !string.IsNullOrEmpty(_currentText))
                 BuildSlots(_currentText, _currentPanel, _currentSlots, out _currentLineWidth, out _currentFontSize, out _visualCharCount);
             ApplyCurrentWaveVisuals();
         };
@@ -138,9 +141,15 @@ public sealed class KineticLyricPresenter : Grid
 
     protected override Size MeasureOverride(Size constraint)
     {
-        // Rebuild after DPI propagation, even when the panel width in DIPs has not changed.
+        // Use the actual incoming constraint before arranging the translation.
+        // Waiting until SizeChanged paints a new wrap into the old single-line slot.
+        _measuredViewportWidth = WrapLongLyrics && double.IsFinite(constraint.Width) && constraint.Width > 0
+            ? constraint.Width : 0;
+        bool wrapChanged = _measuredViewportWidth > 0 &&
+            Math.Abs(_measuredViewportWidth - _lastRenderedStageWidth) > 0.5;
         if (_currentText.Length > 0 &&
-            (!Equals(_measuredFamily, LyricFontFamily) || _measuredDpi != VisualTreeHelper.GetDpi(this).PixelsPerDip))
+            (wrapChanged || !Equals(_measuredFamily, LyricFontFamily) ||
+             _measuredLanguage != Language.IetfLanguageTag || _measuredDpi != VisualTreeHelper.GetDpi(this).PixelsPerDip))
         {
             BuildSlots(_currentText, _currentPanel, _currentSlots, out _currentLineWidth, out _currentFontSize, out _visualCharCount);
             ApplyCurrentWaveVisuals();
@@ -263,6 +272,7 @@ public sealed class KineticLyricPresenter : Grid
         {
             _cues = CreateDisplayCues(text, timing);
             BuildSlots(text, _currentPanel, _currentSlots, out _currentLineWidth, out _currentFontSize, out _visualCharCount);
+            InvalidateMeasure();
         }
         ApplyCurrentWaveVisuals();
     }
@@ -283,9 +293,10 @@ public sealed class KineticLyricPresenter : Grid
     public void SetFocus(Color previewColor, double scale, double progress)
     {
         _previewColor = previewColor;
-        _focus = progress;
-        _currentScale.ScaleX = scale;
-        _currentScale.ScaleY = scale;
+        _focus = EditorialWeight ? Math.Max(.78,progress) : progress;
+        double readableScale = EditorialWeight ? Math.Max(.94,scale) : scale;
+        _currentScale.ScaleX = readableScale;
+        _currentScale.ScaleY = readableScale;
         ApplyCurrentWaveVisuals();
     }
 
@@ -373,9 +384,28 @@ public sealed class KineticLyricPresenter : Grid
         return false;
     }
 
-    private void BuildSlots(string text, StackPanel panel, List<TokenSlot> slots, out double totalWidth, out double chosenFontSize, out int visualCharCount)
+    public bool WrapLongLyrics { get; set; }
+    private bool _useHanReadingTypography;
+    internal bool UseHanReadingTypography
+    {
+        get=>_useHanReadingTypography;
+        set
+        {
+            if(_useHanReadingTypography==value)return;
+            _useHanReadingTypography=value;
+            _measuredFamily=null;
+            InvalidateMeasure();
+        }
+    }
+
+    public bool EditorialWeight { get; set; }
+    private FontWeight OriginalWeight => EditorialWeight && !_isPlaceholder ? FontWeights.Bold : FontWeights.Medium;
+    internal bool IsWrapped { get; private set; }
+    private void BuildSlots(string text, WrapPanel panel, List<TokenSlot> slots, out double totalWidth, out double chosenFontSize, out int visualCharCount)
     {
         panel.Children.Clear();
+        panel.Width = double.NaN;
+        IsWrapped = false;
         slots.Clear();
         _inkLight.SetLine([], 0);
         totalWidth = 0;
@@ -385,18 +415,21 @@ public sealed class KineticLyricPresenter : Grid
         if (string.IsNullOrEmpty(text))
             return;
 
-        double stageWidth = ActualWidth > 40 ? ActualWidth : 366;
+        double stageWidth = _measuredViewportWidth > 0 ? _measuredViewportWidth : ActualWidth > 40 ? ActualWidth : 366;
         _lastRenderedStageWidth = stageWidth;
         UpdateViewportClip(stageWidth, ActualHeight > 0 ? ActualHeight : 32);
 
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         _measuredDpi = dpi;
         _measuredFamily = LyricFontFamily;
-        var typeface = new Typeface(LyricFontFamily, FontStyles.Normal, FontWeights.Medium, FontStretches.Normal);
-        var culture = Translations.ActiveCulture;
+        _measuredLanguage = Language.IetfLanguageTag;
+        var typeface = new Typeface(LyricFontFamily, FontStyles.Normal, OriginalWeight, FontStretches.Normal);
+        var culture = Language.GetSpecificCulture();
 
         // Adaptive editorial sizing: 19.5 DIP for concise lines, smoothly scaling for longer English/CJK lines
-        double[] candidateSizes = _isPlaceholder ? [16.5, 15.0] : [19.5, 18.3, 17.0, 15.8, 14.7];
+        double[] candidateSizes = _isPlaceholder ? [16.5, 15.0] :
+            EditorialWeight && WrapLongLyrics && UseHanReadingTypography ? [HanLyricReading.MainSize, 21.5, 20.5, 19.5] :
+            EditorialWeight && WrapLongLyrics ? [20.5, 19.5, 18.5, 18.0] : [19.5, 18.3, 17.0, 15.8, 14.7];
         chosenFontSize = candidateSizes[^1];
         foreach (double size in candidateSizes)
         {
@@ -437,6 +470,8 @@ public sealed class KineticLyricPresenter : Grid
             endXs[i] = cursorX;
         }
         totalWidth = Math.Max(1.0, cursorX);
+        IsWrapped = WrapLongLyrics && totalWidth > stageWidth - 8;
+        if (IsWrapped) panel.Width = Math.Max(10, stageWidth - 8);
         if (_cues is not null)
         {
             var spans = _cues.Groups.Where(cue => cue.End > cue.Onset).Select(cue =>
@@ -465,20 +500,27 @@ public sealed class KineticLyricPresenter : Grid
             group.Children.Add(scale);
             group.Children.Add(translate);
 
-            var tb = new TextBlock
-            {
-                Text = tokens[i].IsWhitespace ? "\u00A0" : tokens[i].Text,
-                FontFamily = LyricFontFamily,
-                FontSize = chosenFontSize,
-                FontWeight = FontWeights.Medium,
-                Foreground = brush,
-                VerticalAlignment = VerticalAlignment.Center,
-                RenderTransformOrigin = new Point(0.5, 0.78),
-                RenderTransform = group,
-                IsHitTestVisible = false
-            };
+            var tb = new TextBlock();
+            tb.Text = tokens[i].IsWhitespace ? "\u00A0" : tokens[i].Text;
+            // Shape before attachment using the same language as the measured line.
+            // Otherwise detached runs silently pick en-US CJK fallback glyphs.
+            tb.Language = Language;
+            tb.FontFamily=LyricFontFamily;
+            tb.FontSize=chosenFontSize;
+            tb.FontWeight=OriginalWeight;
+            tb.Foreground=brush;
+            tb.VerticalAlignment=VerticalAlignment.Center;
+            
+            tb.IsHitTestVisible=false;
+            TextOptions.SetTextFormattingMode(tb,TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(tb,TextRenderingMode.Grayscale);
+            TextOptions.SetTextHintingMode(tb,TextHintingMode.Animated);
+            RenderOptions.SetEdgeMode(tb,EdgeMode.Unspecified);
 
-            panel.Children.Add(tb);
+            var visual=EditorialWeight && !_isPlaceholder ? EditorialOutlineText.Wrap(tb,dpi) : tb;
+            visual.RenderTransformOrigin=new Point(.5,.78);
+            visual.RenderTransform=group;
+            panel.Children.Add(visual);
             double sNorm = startXs[i] / totalWidth;
             double eNorm = endXs[i] / totalWidth;
             slots.Add(new TokenSlot
@@ -493,6 +535,11 @@ public sealed class KineticLyricPresenter : Grid
                 CenterNorm = (sNorm + eNorm) * 0.5
             });
         }
+        // Reflow all owners in this pass rather than waiting for a deferred SizeChanged.
+        // The translation sits in a later StackPanel row and must never reuse the previous height.
+        panel.InvalidateMeasure();
+        _currentLayer.InvalidateMeasure();
+        _currentHost.InvalidateMeasure();
     }
 
     private void ApplyCurrentWaveVisuals()
@@ -519,7 +566,7 @@ public sealed class KineticLyricPresenter : Grid
                 double sampleNorm = slot.StartNorm + (slot.EndNorm - slot.StartNorm) * u;
                 var color = ResolveWaveColorAt(sampleNorm, highlight);
                 var focusedInk = _focus < 1 ? LerpColor(_previewColor, color, _focus) : color;
-                var tinted = _inkLight.Tint(focusedInk, sampleNorm * _currentLineWidth);
+                var tinted = NativeWordSweep ? focusedInk : _inkLight.Tint(focusedInk, sampleNorm * _currentLineWidth);
                 if (slot.Stops[k].Color != tinted) slot.Stops[k].Color = tinted;
             }
         }
@@ -534,6 +581,15 @@ public sealed class KineticLyricPresenter : Grid
         if (_isPlaceholder) return _unsungColor;
         if (progress is not { } p) return _sungColor;
 
+        if (NativeWordSweep)
+        {
+            // Use the album-aware colours before, during and after the sweep.
+            // White washes out on a pastel cover; the timing and feather stay the same.
+            if (p <= 0) return _unsungColor;
+            if (p >= 1) return _sungColor;
+            double feather = Math.Clamp(.52 / Math.Max(1, _visualCharCount), .009, .075);
+            return LerpColor(_unsungColor, _sungColor, SmoothStep(sampleNorm - feather, sampleNorm + feather, p));
+        }
         if (p <= 0) return _unsungColor;
         if (p >= 1) return _sungColor;
         // Keep the near-white crest around the syllable front. Sung ink settles into the album color.
@@ -547,7 +603,7 @@ public sealed class KineticLyricPresenter : Grid
 
     private void ResolveSlotTransform(TokenSlot slot, double? progress, out double y, out double scale)
     {
-        if (_isPlaceholder || slot.IsWhitespace || progress is not { } p)
+        if (NativeWordSweep || _isPlaceholder || slot.IsWhitespace || progress is not { } p)
         {
             y = 0;
             scale = 1.0;
@@ -567,8 +623,8 @@ public sealed class KineticLyricPresenter : Grid
         double crest = 4.0 * wave * (1.0 - wave);
 
         // Restrained silky buoyancy (words stay unified near baseline; zero superscript/jumpy glyph artifacts!)
-        double maxLift = slot.IsWordRun ? 0.90 : 1.20;
-        double maxScale = slot.IsWordRun ? 0.016 : 0.022;
+        double maxLift = EditorialWeight ? .42 : slot.IsWordRun ? 0.90 : 1.20;
+        double maxScale = EditorialWeight ? .006 : slot.IsWordRun ? 0.016 : 0.022;
         y = (1.0 - wave) * 0.45 * liftStrength - crest * maxLift * liftStrength - wave * 0.15 * liftStrength;
         scale = 1.0 + crest * maxScale * liftStrength;
     }
@@ -579,7 +635,7 @@ public sealed class KineticLyricPresenter : Grid
         double h = Math.Max(32, height);
         // Strict horizontal clipping at [0, width] with generous vertical headroom so
         // line transitions, buoyancy, descenders, and halos are never vertically sliced.
-        _horizontalViewportClip.Rect = new Rect(0, -40, w, h + 80);
+        _horizontalViewportClip.Rect = IsWrapped ? new Rect(0, 0, w, Math.Max(0, height)) : new Rect(0, -40, w, h + 80);
     }
 
     private void UpdateHorizontalPan(double? progress, double stageW)
@@ -588,7 +644,7 @@ public sealed class KineticLyricPresenter : Grid
         // A paused seek may replace a line and set its progress before WPF arranges
         // the new tokens. ActualWidth can still describe the previous, longer line.
         double effectiveWidth = _currentLineWidth;
-        if (effectiveWidth <= stageW - 2)
+        if (IsWrapped || effectiveWidth <= stageW - 2)
         {
             _currentPan.X = 0;
             UpdateHorizontalEdgeMask(false, false, stageW);

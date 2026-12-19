@@ -127,7 +127,6 @@
     play: ['播放', '播放', 'Play'],
     now: ['当前曲目', '目前曲目', 'Current track'],
     disconnected: ['播放音乐后，歌词会出现在这里', '播放音樂後，歌詞會顯示在這裡', 'Play music to see lyrics here'],
-    noLyrics: ['暂无同步歌词', '暫無同步歌詞', 'No synced lyrics'],
     exitError: ['未能退出全屏，可按 Esc 退出。', '無法離開全螢幕，請按 Esc 離開。', 'Press Esc to exit full screen.'],
     embedError: ['当前预览未能全屏。', '目前的預覽無法全螢幕顯示。', 'This preview can’t open in full screen.'],
     newTab: ['在新标签页打开', '在新分頁開啟', 'Open in a new tab'],

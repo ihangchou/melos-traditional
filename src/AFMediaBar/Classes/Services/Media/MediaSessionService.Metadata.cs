@@ -57,6 +57,7 @@ public sealed partial class MediaSessionService
         var oldTitle = state.Value?.Title;
         var oldArtist = state.Value?.Artist;
         var oldAlbum = state.Value?.AlbumTitle;
+        var oldAlbumArtist = state.Value?.AlbumArtist;
         var completedAt = DateTimeOffset.UtcNow;
         if (!state.TryComplete(revision, properties, completedAt))
         {
@@ -74,7 +75,9 @@ public sealed partial class MediaSessionService
                 !string.Equals(oldTitle, properties?.Title, StringComparison.Ordinal) ||
                 !string.Equals(oldArtist, properties?.Artist, StringComparison.Ordinal) ||
                 !string.Equals(oldAlbum, properties?.AlbumTitle, StringComparison.Ordinal) ||
-                _lastSnapshot.Artwork is null;
+                _lastSnapshot.Artwork is null ||
+                (IsAppleMusic(session.Id) && properties?.Thumbnail is not null) ||
+                !string.Equals(oldAlbumArtist, properties?.AlbumArtist, StringComparison.Ordinal);
             if (trackOrArtworkChanged)
                 Interlocked.Exchange(ref _artworkRefreshNeeded, 1);
             ScheduleRefresh();

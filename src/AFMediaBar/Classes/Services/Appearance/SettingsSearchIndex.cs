@@ -363,7 +363,7 @@ public static class SettingsSearchIndex
         Row("Lyrics.Row.SyllableHighlight.Title", "逐字", "擦亮", "逐字擦亮", "亮起", "karaoke", "syllable reveal",
             "word highlighting", "syllable highlighting");
         Row("Lyrics.Row.LanguageMode.Title", "双语", "雙語", "翻译", "翻譯", "音译", "中文", "translation", "romanization", "bilingual");
-        Row("Lyrics.Row.LyricDrum.Title", "滚轮歌词", "3D", "3D 歌词", "3D滚轮", "drum");
+        Row("Lyrics.Row.TraditionalTranslation.Title", "traditional Chinese", "繁體中文", "translation", "OpenCC"); Row("Lyrics.Row.LyricDrum.Title", "滚轮歌词", "3D", "3D 歌词", "3D滚轮", "drum");
         Row("Lyrics.Row.CapsuleNextLine.Title", "下一句", "下句预告", "下句預告", "next line");
         Group(1, "Common.Group.LyricsAlignment", "Search.Lyrics.Alignment.Description",
             "对齐", "align", "左", "中", "右", "居中", "left", "center", "right");

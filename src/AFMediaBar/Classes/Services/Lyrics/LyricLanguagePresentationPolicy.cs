@@ -35,37 +35,38 @@ public static class LyricLanguagePresentationPolicy
     /// <param name="line">原始歌词行；为 null 时返回空内容。/ Source lyric line, or null for empty content.</param>
     /// <param name="mode">当前歌词语言模式。/ Active lyric language display mode.</param>
     /// <returns>可直接呈现的解析结果。/ Presentation-ready resolved content.</returns>
-    public static LyricDisplayContent ResolveLine(LyricLine? line, LyricsLanguageMode mode)
+    public static LyricDisplayContent ResolveLine(LyricLine? line, LyricsLanguageMode mode, bool multiline = false)
     {
         if (line is null)
             return new LyricDisplayContent(string.Empty, string.Empty, null, UsedTranslationAsPrimary: false);
 
-        string original = line.Text?.Trim() ?? string.Empty;
-        string translation = line.Translation?.Trim() ?? string.Empty;
+        var displayLine = LyricOriginalOrthography.Display(line, SettingsManager.Current.TraditionalChineseTranslations);
+        string original = displayLine.Text?.Trim() ?? string.Empty;
+        string translation = TraditionalLyricTranslation.Display(line, SettingsManager.Current.TraditionalChineseTranslations).Trim();
         string romanization = line.Romanization?.Trim() ?? string.Empty;
 
         switch (mode)
         {
             case LyricsLanguageMode.OriginalOnly:
-                return new LyricDisplayContent(original, string.Empty, line, UsedTranslationAsPrimary: false);
+                return new LyricDisplayContent(original, string.Empty, displayLine, UsedTranslationAsPrimary: false);
 
             case LyricsLanguageMode.TranslationFirst:
                 if (!string.IsNullOrEmpty(translation))
                 {
                     var timingLine = string.Equals(translation, original, StringComparison.Ordinal)
-                        ? line
+                        ? displayLine
                         : new LyricLine(line.Start, line.End, translation);
                     return new LyricDisplayContent(translation, string.Empty, timingLine, UsedTranslationAsPrimary: true);
                 }
-                return new LyricDisplayContent(original, string.Empty, line, UsedTranslationAsPrimary: false);
+                return new LyricDisplayContent(original, string.Empty, displayLine, UsedTranslationAsPrimary: false);
 
             case LyricsLanguageMode.Bilingual:
             default:
             {
-                string secondary = !string.IsNullOrEmpty(translation) ? translation : romanization;
+                string secondary = LocalLyricRomanization.Combined(line, translation, multiline);
                 if (string.Equals(secondary, original, StringComparison.Ordinal))
                     secondary = string.Empty;
-                return new LyricDisplayContent(original, secondary, line, UsedTranslationAsPrimary: false);
+                return new LyricDisplayContent(original, secondary, displayLine, UsedTranslationAsPrimary: false);
             }
         }
     }

@@ -55,6 +55,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AFMediaBar.Layout.Tests" />
+    <EmbeddedResource Include="Assets\kyujitai.json" LogicalName="AFMediaBar.KyujitaiData" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(SpotifyClientId)' != ''">
@@ -64,6 +65,7 @@
   <ItemGroup>
     <PackageReference Include="Dubya.WindowsMediaController" Version="2.5.6" />
     <PackageReference Include="Lyricify.Lyrics.Helper" Version="0.2.1" />
+    <PackageReference Include="OpenccFmmsegLib" Version="1.4.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <PackageReference Include="WPF-UI" Version="4.2.0" />
@@ -125,8 +127,14 @@
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Resources\Fonts\OFL-*.txt" Link="Licenses\%(Filename)%(Extension)"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="Assets\Romanization\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- 64-bit Janome memory-maps the dictionary source; these compiled duplicates are not read. Keep index/FST bytecode for warm startup. -->
+    <None Update="Assets\Romanization\packages\janome\sysdic\__pycache__\entries_compact?.cpython-*.pyc;Assets\Romanization\packages\janome\sysdic\__pycache__\entries_extra?.cpython-*.pyc"
+          CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <None Update="Assets\Focus\**\*" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="Assets\Focus\sea\water.mp4;Assets\Focus\sea\water-4k.mp4;Assets\Focus\atmosphere\mist-loop.mp4"
+          CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <Resource Include="Resources\Fonts\*.otf" />
     <Resource Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
@@ -159,6 +167,7 @@
     <MelosNativeRuntime Include="PresentationNative_cor3.dll" />
     <MelosNativeRuntime Include="vcruntime140_cor3.dll" />
     <MelosNativeRuntime Include="WebView2Loader.dll" />
+    <MelosNativeRuntime Include="opencc_fmmseg_capi.dll" />
     <MelosNativeRuntime Include="wpfgfx_cor3.dll" />
   </ItemGroup>
   <Target Name="VerifyFlatNativeRuntime"

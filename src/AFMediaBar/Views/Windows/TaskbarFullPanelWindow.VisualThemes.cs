@@ -145,7 +145,9 @@ public partial class TaskbarFullPanelWindow
         TintSolid("HiFiDockInkStrongBrush", field.DockInkStrong, animate, duration);
         TintSolid("HiFiDockHoverBrush", field.DockHover, animate, duration);
         TintSolid("HiFiDockDividerBrush", field.DockBorder, animate, duration);
-        TintSolid("HiFiContextLyricBrush", field.LyricContext, animate, duration);
+        var readingInk = PanelLyricReadability.Resolve(field);
+        TintSolid("HiFiContextLyricBrush", readingInk.Context, animate, duration);
+        TintSolid("HiFiActiveTranslationBrush", readingInk.Translation, animate, duration);
         TintSolid("HiFiWhisperPillBgBrush", field.IsLightSurface ? Alpha(field.DockInkStrong, 0x16) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), animate, duration);
         TintSolid("HiFiWhisperPillBorderBrush", field.IsLightSurface ? Alpha(field.DockInkStrong, 0x22) : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF), animate, duration);
 
@@ -177,25 +179,9 @@ public partial class TaskbarFullPanelWindow
         TintGradient("HiFiProgressTipSheenBrush", [Alpha(field.ProgressTip, 0), Alpha(field.ProgressTip, 0x42)], animate, duration);
         TintSolid("HiFiProgressGlow", field.ProgressTip, animate, duration);
 
-        TintSolid("HiFiEdgeTrackBrush", field.ProgressTrack, animate, duration);
-        TintGradient("HiFiEdgeProgressFill", [field.ProgressTail, field.ProgressTip, field.ProgressTip], animate, duration);
-        TintGradient("HiFiEdgeProgressTipSheen",
-            [Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), field.IsLightSurface ? Alpha(field.DockInkStrong, 0x1E) : Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)],
-            animate, duration);
-        TintSolid("HiFiEdgeProgressGlow", field.ProgressGlow, animate, duration);
-        TintGradient("HiFiEdgeProgressGlowBrush",
-            [Alpha(field.ProgressGlow, 0x00), Alpha(field.ProgressGlow, (byte)(field.ProgressGlow.A * 0.42)), field.ProgressGlow, Alpha(field.ProgressGlow, (byte)(field.ProgressGlow.A * 0.62))],
-            animate, duration);
-        TintGradient("HiFiEdgeThumbHaloBrush",
-            [field.ProgressGlow, Alpha(field.ProgressGlow, (byte)(field.ProgressGlow.A * 0.40)), Alpha(field.ProgressGlow, 0x00)],
-            animate, duration);
-        TintSolid("HiFiEdgeHoverPreviewBrush",
-            field.IsLightSurface ? Alpha(field.DockInkStrong, 0x18) : Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF),
-            animate, duration);
-        TintSolid("HiFiEdgeHoverTipBrush",
-            field.IsLightSurface ? Alpha(field.DockInkStrong, 0x3C) : Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF),
-            animate, duration);
-        TintSolid("HiFiEdgeThumbBrush", field.DockInkStrong, animate, duration);
+        PlayerDeckVisualPolicy.ApplyEdgeProgress(field,field.ProgressTip,field.ProgressTail,false,false,true,
+            (key,color)=>TintSolid(key,color,animate,duration),
+            (key,colors)=>TintGradient(key,colors,animate,duration));
 
         TintGradient("HiFiHeroAuraBrush",
             [Alpha(field.DockInkStrong, field.IsLightSurface ? (byte)0x14 : (byte)0x20),
@@ -234,7 +220,7 @@ public partial class TaskbarFullPanelWindow
             field.IsLightSurface ? Alpha(field.DockInkStrong, 0x12) : Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF), animate, duration);
         AnimateColor(CardContourBrush, SolidColorBrush.ColorProperty, field.OuterAura, animate, duration);
 
-        KineticLyricStage?.ConfigurePalette(field.LyricSung, field.LyricPeak, field.LyricUnsung, field.LyricHalo,
+        KineticLyricStage?.ConfigurePalette(readingInk.Sung, readingInk.Peak, readingInk.Unsung, field.LyricHalo,
             UsesFocusPalette, animate, duration);
         ApplyRestingDrumGeometry();
         MelodyStage?.ConfigurePalette(field, animate: false);

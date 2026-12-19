@@ -66,6 +66,7 @@ internal static class StringsZhHans
         table.Add("Panel.Preferences.AllSettings", "全部设置");
         table.Add("Panel.Preferences.SavedAutomatically", "更改自动保存");
         table.Add("Panel.Utility.FocusLyrics", "专注模式");
+        table.Add("Panel.Utility.FullScreenPlayer", "\u5168\u5c4f\u64ad\u653e\u5668");
         table.Add("Focus.Unavailable", "专注模式未能加载。请检查 WebView2 运行时和安装文件，再重新打开。");
         table.Add("Focus.StageInitializationFailed", "歌词舞台未能启动。请关闭并重新打开专注模式。如果仍无法启动，请重新安装官方发布的 Melos。");
         table.Add("Focus.WebView2Missing", "专注模式需要 Microsoft Edge WebView2 运行时。请从微软下载并安装 Evergreen 运行时，然后关闭并重新打开专注模式。");
@@ -294,6 +295,7 @@ internal static class StringsZhHans
         table.Add("Appearance.CjkFont.KaiTi", "楷体");
         table.Add("Appearance.CjkFont.MicrosoftYaHei", "微软雅黑");
         table.Add("Appearance.CjkFont.NotoSansSc", "Noto Sans SC（内置）");
+        table.Add("Appearance.CjkFont.NotoSansTc", "Noto Sans TC（繁体中文）");
         table.Add("Appearance.CjkFont.SimHei", "黑体");
         table.Add("Appearance.CjkFont.SimSun", "宋体");
         table.Add("Appearance.LatinFont.Inter", "Inter（内置）");
@@ -869,6 +871,7 @@ internal static class StringsZhHans
         table.Add("Lyrics.Separators.Title", "艺术家分隔符");
         table.Add("Lyrics.Source.Kugou", "酷狗音乐");
         table.Add("Lyrics.Source.LRCLIB", "LRCLIB");
+        table.Add("Lyrics.Source.Unison", "Unison");
         table.Add("Lyrics.Source.LocalEmbedded", "内嵌歌词");
         table.Add("Lyrics.Source.LocalSidecar", "本地 LRC");
         table.Add("Lyrics.Source.LocalText", "本地歌词 · 估算时间");
@@ -1679,6 +1682,8 @@ internal static class StringsZhHans
         table.Add("Panel.Preferences.HideArtworkHint", "隐藏展开卡片上的专辑封面，以更简洁的纯歌词卡片展示当前曲目");
         table.Add("Panel.Preferences.CapsuleNextLine", "下句预告");
         table.Add("Panel.Preferences.CapsuleNextLineHint", "在任务栏胶囊当前句后方以小字预告下一句；关闭后只显示当前句");
+        table.Add("Lyrics.Row.TraditionalTranslation.Title", "繁体中文译文");
+        table.Add("Lyrics.Row.TraditionalTranslation.Description", "使用词组词典在本地转换中文译文；保留原词、音译和时间轴。");
         table.Add("Lyrics.Row.LanguageMode.Title", "歌词语言显示");
         table.Add("Lyrics.Row.LanguageMode.Description", "「优先中文」仅用于胶囊，卡片保留双语。专注模式的译文单独设置。");
         table.Add("Lyrics.Row.LyricDrum.Title", "展开卡片 3D 歌词滚轮");

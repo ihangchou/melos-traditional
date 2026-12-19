@@ -53,6 +53,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     private bool _twoLineLyricsEnabled;
     private bool _capsuleNextLinePreviewEnabled = true;
     private LyricsLanguageMode _lyricsLanguageMode = LyricsLanguageMode.Bilingual;
+    private bool _traditionalChineseTranslations;
     /// <summary>
     /// 双行歌词第二行的**来源顺序**：列表顺序即优先级（默认 翻译 → 音译 → 下一句），未列出的来源不会被使用。
     /// Source order of the second lyric line: the list order is the priority (translation, romanization, next line by default) and a source
@@ -113,6 +114,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     public bool CapsuleNextLinePreviewEnabled { get => _capsuleNextLinePreviewEnabled; set => Set(ref _capsuleNextLinePreviewEnabled, value); }
     /// <summary>歌词语言显示模式（双语同显 / 仅原文 / 优先中文翻译）。 / Lyric language display mode (bilingual, original only, or translation-first).</summary>
     public LyricsLanguageMode LyricsLanguageMode { get => _lyricsLanguageMode; set => Set(ref _lyricsLanguageMode, value); }
+    public bool TraditionalChineseTranslations { get => _traditionalChineseTranslations; set => Set(ref _traditionalChineseTranslations, value); }
     public LyricsSecondaryLineSettings LyricsSecondaryLine { get => _lyricsSecondaryLine; set => Set(ref _lyricsSecondaryLine, value.Normalize()); }
     public bool TaskbarBarEnabled { get => _taskbarBarEnabled; set => Set(ref _taskbarBarEnabled, value); }
     /// <summary>
@@ -371,6 +373,7 @@ public sealed class AppSettings : INotifyPropertyChanged
         TwoLineLyricsEnabled = TwoLineLyricsEnabled,
         CapsuleNextLinePreviewEnabled = CapsuleNextLinePreviewEnabled,
         LyricsLanguageMode = LyricsLanguageMode,
+        TraditionalChineseTranslations = TraditionalChineseTranslations,
         LyricsSecondaryLine = LyricsSecondaryLine,
         TaskbarBarEnabled = TaskbarBarEnabled,
         TaskbarTargetMonitorDeviceIds = TaskbarTargetMonitorDeviceIds is null ? null : [.. TaskbarTargetMonitorDeviceIds],
@@ -633,6 +636,7 @@ public static class SettingsManager
         next.LyricsEnabled = defaults.LyricsEnabled; next.TwoLineLyricsEnabled = defaults.TwoLineLyricsEnabled;
         next.CapsuleNextLinePreviewEnabled = defaults.CapsuleNextLinePreviewEnabled;
         next.LyricsLanguageMode = defaults.LyricsLanguageMode;
+        next.TraditionalChineseTranslations = defaults.TraditionalChineseTranslations;
         next.LyricsSecondaryLine = defaults.LyricsSecondaryLine; next.LyricsTextAlignment = defaults.LyricsTextAlignment;
         next.LyricsSyllableHighlightEnabled = defaults.LyricsSyllableHighlightEnabled;
         next.LyricsUnsungOpacityPercent = defaults.LyricsUnsungOpacityPercent;
@@ -682,6 +686,7 @@ public static class SettingsManager
             case nameof(AppSettings.LyricsEnabled):
             case nameof(AppSettings.TwoLineLyricsEnabled):
             case nameof(AppSettings.CapsuleNextLinePreviewEnabled):
+            case nameof(AppSettings.TraditionalChineseTranslations):
             case nameof(AppSettings.LyricsLanguageMode):
             case nameof(AppSettings.LyricsSecondaryLine):
             case nameof(AppSettings.LyricsSyllableHighlightEnabled):

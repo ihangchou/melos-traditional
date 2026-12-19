@@ -29,7 +29,7 @@ public partial class TaskbarFullPanelWindow
 
     internal FullPanelPresentationSettings PanelPreferences => SettingsManager.Current.FullPanelPresentation;
     internal bool IsPanelPinned => PanelPreferences.StayOpen;
-    private bool KeepsPanelOpen => IsPanelPinned || _isResizing || _isSpringResetting || ReferenceEquals(_panelPreferencesWindow?.Owner, this) ||
+    private bool KeepsPanelOpen => AppleSeekKeepsPanelOpen || IsPanelPinned || _isResizing || _isSpringResetting || ReferenceEquals(_panelPreferencesWindow?.Owner, this) ||
         PanelMenuIsOpen || VolumeSlider?.IsMouseCaptureWithin == true || DeviceCombo?.IsDropDownOpen == true;
     private bool PanelMenuIsOpen => MelodyHoverHintButton?.ContextMenu?.IsOpen == true;
     internal double PanelMotionStrength => PanelPreferences.MotionIntensityPercent / 100d;
@@ -95,7 +95,7 @@ public partial class TaskbarFullPanelWindow
             });
             return;
         }
-        if (e.PropertyName is nameof(AppSettings.LyricsLanguageMode))
+        if (e.PropertyName is nameof(AppSettings.LyricsLanguageMode) or nameof(AppSettings.TraditionalChineseTranslations))
         {
             Dispatcher.InvokeAsync(() =>
             {
@@ -236,7 +236,9 @@ public partial class TaskbarFullPanelWindow
             QQMusicLegacyStrip.Width = cardWidth;
         CardClipGeometry.Rect = new Rect(0, 0, cardWidth, cardHeight);
 
-        double coverSide = _showSquareSleeve ? cardWidth : infoVisible ? cardHeight : 0;
+        _fullBleedReadingCover = infoVisible && lyricsOn && !showSleeve;
+        double coverSide = _showSquareSleeve ? cardWidth :
+            infoVisible ? (_fullBleedReadingCover ? ArtworkEdgeContinuation.FullBleedWidth(cardWidth,cardHeight) : cardHeight) : 0;
         MediaInfoSection.Width = panoramic ? cardWidth : coverSide;
         PanoramicPortrait.Visibility = panoramic ? Visibility.Visible : Visibility.Collapsed;
         ArtworkImage.Visibility = panoramic ? Visibility.Collapsed : Visibility.Visible;
@@ -246,10 +248,16 @@ public partial class TaskbarFullPanelWindow
         TitleText.FontSize = compact ? 15.5 : 16.5;
         TitleViewport.Height = TitleText.MaxHeight = 24;
         RefreshGearInk();
-        MediaInfoSection.Height = panoramic ? cardHeight : coverSide;
-        MediaInfoSection.VerticalAlignment = VerticalAlignment.Top;
+        MediaInfoSection.Height = panoramic || _fullBleedReadingCover ? cardHeight : coverSide;
+        JacketVisualLayer.Height = double.NaN;
+        JacketVisualLayer.VerticalAlignment = VerticalAlignment.Stretch;
+        JacketVisualLayer.Margin = new Thickness(0);
+        MediaTextPanel.Margin = _fullBleedReadingCover ? new Thickness(16,0,44,12) : new Thickness(18,0,18,16);
+        SleeveCaptionBackdrop.Height = _fullBleedReadingCover ? 106 : 114;
+        MediaInfoSection.VerticalAlignment = lyricsOn ? VerticalAlignment.Center : VerticalAlignment.Top;
+        PanelElevationShadow.Visibility = lyricsOn ? Visibility.Collapsed : Visibility.Visible;
         if (SleeveContactShadow is not null)
-            SleeveContactShadow.Visibility = infoVisible && !showSleeve ? Visibility.Visible : Visibility.Collapsed;
+            SleeveContactShadow.Visibility = infoVisible && !showSleeve && !lyricsOn ? Visibility.Visible : Visibility.Collapsed;
         double coverInset = _showSquareSleeve ? 0 : coverSide;
         double rightWidth = Math.Max(220, cardWidth - coverInset);
         MediaControlsSection.Margin = new Thickness(panoramic ? 0 : coverInset, _showSquareSleeve ? coverSide : 0, 0, 0);
@@ -262,9 +270,10 @@ public partial class TaskbarFullPanelWindow
         TimelineRow.Visibility = PlaybackTimeHost.Visibility = PanelLyricsToggle.Visibility =
             content.Transport ? Visibility.Visible : Visibility.Collapsed;
         LyricTheaterRoot.Visibility = lyricsOn ? Visibility.Visible : Visibility.Collapsed;
+        SyncArtworkContinuity();
         double readingBottom = !content.Dock ? (compact ? 12 : 14)
-            : lyricsOn ? (compact ? 64 : 68) : _showSquareSleeve ? 54 : Math.Max(5, cardHeight / 2 - 40);
-        double readingLeft = panoramic ? Math.Round(cardWidth * 0.52) : 24;
+            : lyricsOn ? (compact ? 57 : 59) : _showSquareSleeve ? 54 : Math.Max(5, cardHeight / 2 - 40);
+        double readingLeft = panoramic ? Math.Round(cardWidth * 0.52) : (lyricsOn ? 17 : 24);
         ReadingArea.Margin = new Thickness(readingLeft, compact ? 12 : 14, 22, readingBottom);
         LiveLyricsCard.Visibility = lyricsOn ? Visibility.Visible : Visibility.Collapsed;
         CantileverDockHost.Visibility = content.Dock ? Visibility.Visible : Visibility.Collapsed;
@@ -323,9 +332,10 @@ public partial class TaskbarFullPanelWindow
                 : _showSquareSleeve ? StandbySleeveLayout.SourceAndCaption : StandbySleeveLayout.Captioned;
         bool panoramic = PanoramicPortrait.Visibility == Visibility.Visible;
         PanoramicBackdrop.Visibility = sleeve && panoramic ? Visibility.Visible : Visibility.Collapsed;
-        MediaTextPanel.Visibility = SleeveCaptionBackdrop.Visibility = sleeve && !panoramic &&
+        MediaTextPanel.Visibility = sleeve && !panoramic &&
             MediaInfoSection.Visibility == Visibility.Visible && ReadingArea.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
+        SleeveCaptionBackdrop.Visibility = MediaTextPanel.Visibility;
         if (_outgoingCaptions is not null) _outgoingCaptions.Visibility = MediaTextPanel.Visibility;
     }
 

@@ -100,7 +100,7 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
         _mediaSessionService = mediaSessionService;
         _buttonPress = new PlaybackButtonPress(this, mediaSessionService, audioMonitor, lyrics: selected =>
             selected.CanSeek && PanelSeekConfirmation.SameTrack(_snapshot, selected)
-                ? new(_prevLyricSeekSeconds, _nextLyricSeekSeconds, _next2LyricSeekSeconds)
+                ? new(_prevLyricSeekSeconds, _nextLyricSeekSeconds, _next2LyricSeekSeconds, _activeLyricSeekSeconds)
                 : default, favorite: () => _lastFavoriteState);
         _audioInteractionService = audioInteractionService;
         _displayMonitorService = displayMonitorService;
@@ -425,7 +425,7 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
             FadeContent(LyricTheaterRoot, 0);
         }
         FadeContent(PanelMoreButton, 202);
-        var clip = new RectangleGeometry(from, 18, 18);
+        var clip = new RectangleGeometry(from, CardClipGeometry.RadiusX, CardClipGeometry.RadiusY);
         PanelStack.Clip = clip;
         var reveal = new RectAnimation(from, opening ? whole : seed, duration)
         {
@@ -611,11 +611,13 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
             LyricTimingTargetChanged?.Invoke();
         TitleText.Text = ResolvePanelTrackTitle();
         ArtistText.Text = ResolvePanelTrackSubtitle();
+        ArtistText.ToolTip = _snapshot.Artist;
         ArtistText.Visibility = string.IsNullOrWhiteSpace(ArtistText.Text) ? Visibility.Collapsed : Visibility.Visible;
         ApplyLyricsSourceLine(snapshot);
         if (!ReferenceEquals(ArtworkImage.Source, snapshot.Artwork))
         {
             ArtworkImage.Source = snapshot.Artwork;
+            SyncArtworkContinuity();
             RefreshGearInk();
         }
         ArtworkImageClipHost.Visibility = snapshot.Artwork is null ? Visibility.Collapsed : Visibility.Visible;
@@ -673,7 +675,10 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
         if (!_snapshot.IsConnected)
             return Translations.Get("Panel.FullPanel.WaitingForMedia");
 
-        return string.IsNullOrWhiteSpace(_snapshot.Artist) ? _snapshot.SourceName : _snapshot.Artist;
+                if (string.IsNullOrWhiteSpace(_snapshot.Artist)) return _snapshot.SourceName;
+        return NativeMediaTransport.IsAppleMusic(_snapshot.SourceId)
+            ? TrackMetadataNormalizer.NormalizeForEnrichment(_snapshot.Title,_snapshot.Artist,_snapshot.SourceId).Artist
+            : _snapshot.Artist;
     }
 
     private void SyncStandbyVisualState()
@@ -760,6 +765,7 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
         {
             TitleText.Text = ResolvePanelTrackTitle();
             ArtistText.Text = ResolvePanelTrackSubtitle();
+        ArtistText.ToolTip = _snapshot.Artist;
             ArtistText.Visibility = string.IsNullOrWhiteSpace(ArtistText.Text) ? Visibility.Collapsed : Visibility.Visible;
             ApplyLyricsSourceLine(_snapshot);
             UpdatePanelPreferenceButtons();
@@ -1248,17 +1254,6 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
 
     private void VolumeSlider_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_currentVolume is null)
-            return;
-
-        var steps = TrayWheelPolicy.GetVolumeSteps(e.Delta);
-        if (steps == 0)
-            return;
-        var value = Math.Clamp((int)Math.Round(VolumeSlider.Value) + steps * 2, 0, 100);
-        _isApplyingAudioUi = true;
-        try { VolumeSlider.Value = value; VolumeText.Text = $"{value}%"; }
-        finally { _isApplyingAudioUi = false; }
-        _ = QueueVolumeApplyAsync(value, VolumeWheelApplyDelay);
         e.Handled = true;
     }
 
@@ -1403,6 +1398,11 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
 
     private void Window_Deactivated(object sender, EventArgs e)
     {
+        if (AppleSeekKeepsPanelOpen)
+        {
+            AppLogService.Current?.Info("Transport", "Melos retained lyric panel during Apple Music seek activation");
+            return;
+        }
         if (_isClosing || _isResizing || _isSpringResetting || KeepsPanelOpen || _quickLaunchMenuOpen)
             return;
 
@@ -1436,6 +1436,7 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        ResetManualLyricBrowse();
         RetirePendingReconnect();
         StopCloseFallbackTimer();
         DisposeSolidColorThemeHooks();
@@ -1468,6 +1469,8 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
         _colorOrbSilkScale = null;
         _playbackAura = null;
         if (ArtworkImage is not null) ArtworkImage.Source = null;
+        if (ArtworkContinuity is not null) ArtworkContinuity.Source = null;
+        _continuityArtwork = null;
         if (PanoramicPortrait is not null)
         {
             PanoramicPortrait.Content = null;
@@ -1520,25 +1523,26 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
     private void ApplyFavoriteState(QQMusicFavoriteState state)
     {
         _lastFavoriteState = state;
-        var visualKey = (state, _snapshot.IsConnected, _snapshot.SourceId, _activeColorField.HeartActive, _activeColorField.DockInk);
+        var visualKey = (state, _snapshot.IsConnected, _snapshot.SourceId, _activeColorField.HeartActive, _activeColorField.DockInk, _activeColorField.DockInkStrong);
         if (_appliedFavoriteVisual == visualKey)
             return;
         _appliedFavoriteVisual = visualKey;
 
         FavoriteButton.Visibility = state.IsVisible && _snapshot.IsConnected ? Visibility.Visible : Visibility.Collapsed;
         FavoriteButton.IsEnabled = PlaybackFavoritePresentation.CanInvoke(state, _snapshot.SourceId);
+        FavoriteIcon.Glyph = NativeMediaTransport.IsAppleMusic(_snapshot.SourceId) ? HiFiTransportGlyph.Star : HiFiTransportGlyph.Heart;
         FavoriteButton.Opacity = state.IsBusy && !state.PendingLiked.HasValue ? 0.7 : 1;
 
         if ((state.PendingLiked ?? state.Liked) == true)
         {
-            var heartBrush = CreateFrozenBrush(_activeColorField.HeartActive);
+            var heartBrush = CreateFrozenBrush(PlayerDeckVisualPolicy.FavoriteInk(_activeColorField, NativeMediaTransport.IsAppleMusic(_snapshot.SourceId), true));
             FavoriteIcon.Foreground = heartBrush;
             FavoriteIcon.Fill = heartBrush;
             FavoriteIcon.Opacity = 1.0;
         }
         else
         {
-            FavoriteIcon.Foreground = CreateFrozenBrush(_activeColorField.DockInk);
+            FavoriteIcon.Foreground = CreateFrozenBrush(PlayerDeckVisualPolicy.FavoriteInk(_activeColorField, NativeMediaTransport.IsAppleMusic(_snapshot.SourceId), false));
             FavoriteIcon.Fill = Brushes.Transparent;
             FavoriteIcon.Opacity = 0.84;
         }
@@ -1554,7 +1558,7 @@ public partial class TaskbarFullPanelWindow : LayeredGlassWindow
     }
 
     private QQMusicFavoriteState? _lastFavoriteState;
-    private (QQMusicFavoriteState State, bool IsConnected, string? SourceId, Color HeartActive, Color DockInk)? _appliedFavoriteVisual;
+    private (QQMusicFavoriteState State, bool IsConnected, string? SourceId, Color HeartActive, Color DockInk, Color DockInkStrong)? _appliedFavoriteVisual;
 
     private async void FavoriteButton_Click(object sender, RoutedEventArgs e)
     {

@@ -113,6 +113,8 @@ public partial class DesktopMusicCardWindow
             : spec;
     }
 
+
+
     private void ApplyStyleAndScaleGeometry(DesktopCardStyle style, double scale, bool lyricsVisible, bool hideArtwork, bool reposition)
     {
         style = Enum.IsDefined(style) ? style : DesktopCardStyle.PortraitVinyl;
@@ -148,24 +150,61 @@ public partial class DesktopMusicCardWindow
         // SquareSleeve renders dark edge vignettes, so keep its 8 whisper resize indicators and active rim crisp light ink.
         SyncResizeIndicatorBrushes(style);
         if (styleChanged) UpdateUtilityActions(IsMouseOver, animate: false);
+        if (geometryChanged) SyncMotionCover();
 
         // Hide-artwork adaptation per style (SquareSleeve always preserves its full-bleed cover).
         if (geometryChanged)
             ArrangeWideLayout();
 
         ArtworkStageHost.Visibility = hideArtwork ? Visibility.Collapsed : Visibility.Visible;
-        TrackHeaderGrid.Margin = hideArtwork ? new Thickness(24, 4, 20, 2) : new Thickness(24, 11, 20, 2);
+        double portraitCover = lyricsVisible ? 56 : 256;
+        // Portrait artwork-only view uses a centered, uncut square. The
+        // two side gutters line up with the transport and track-text insets.
+        double portraitCoverWidth = portraitCover;
+        double radius = lyricsVisible ? 8 : 12;
+        PortraitTrackBand.Margin = lyricsVisible ? new Thickness(24, 3, 24, 7) : new Thickness(0);
+        // Everyday upright player: track identity above lyrics, transport below.
+        // Do not apply the Duo half-fold posture to this standalone card.
+        Grid.SetRow(PortraitTrackBand, 1);
+        Grid.SetRow(LyricsStageHost, 2);
+        PortraitVinylStage.RowDefinitions[1].Height = GridLength.Auto;
+        PortraitVinylStage.RowDefinitions[2].Height = lyricsVisible ? new GridLength(1,GridUnitType.Star) : GridLength.Auto;
+        ArtworkStageHost.HorizontalAlignment = lyricsVisible ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        Grid.SetColumnSpan(ArtworkStageHost, lyricsVisible ? 1 : 2);
+        Grid.SetRow(TrackHeaderGrid, lyricsVisible ? 0 : 1);
+        Grid.SetColumn(TrackHeaderGrid, lyricsVisible && !hideArtwork ? 1 : 0);
+        Grid.SetColumnSpan(TrackHeaderGrid, lyricsVisible && !hideArtwork ? 1 : 2);
+        ArtworkFrame.Width = ArtworkStageHost.Width = portraitCoverWidth;
+        ArtworkFrame.Height = ArtworkStageHost.Height = portraitCover;
+        ArtworkFrame.CornerRadius = new CornerRadius(radius);
+        double hoverDisc = Math.Clamp(Math.Round(Math.Min(portraitCoverWidth, portraitCover) * .46), 20, 34);
+        PortraitArtworkHoverDisc.Width = PortraitArtworkHoverDisc.Height = hoverDisc;
+        PortraitArtworkHoverDisc.CornerRadius = new CornerRadius(hoverDisc / 2);
+        ArtworkHoverPlayIcon.Width = ArtworkHoverPlayIcon.Height = hoverDisc * .42;
+        PortraitArtworkClip.Rect = new Rect(0, 0, portraitCoverWidth, portraitCover);
+        PortraitArtworkClip.RadiusX = PortraitArtworkClip.RadiusY = radius;
+        PortraitCoverRim.CornerRadius = new CornerRadius(radius);
+        ArtworkImage.OpacityMask = null;
+        PortraitCoverRim.Visibility = lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
+        PortraitArtworkShadow.Visibility = Visibility.Collapsed;
+        CurrentLyricText.FontSize = lyricsVisible ? 21 : 15;
+        CurrentSubLyricText.FontSize = 13;
+        CurrentSubLyricText.Margin = new Thickness(0, 5, 0, 0);
+        TrackHeaderGrid.Margin = lyricsVisible
+            ? new Thickness(hideArtwork ? 0 : 12, 0, 0, 0)
+            : hideArtwork ? new Thickness(24, 4, 20, 2) : new Thickness(24, 11, 20, 2);
 
-        BarArtworkColumn.Width = hideArtwork ? new GridLength(0) : new GridLength(72);
+        BarArtworkColumn.Width = hideArtwork ? new GridLength(0) : new GridLength(98);
         BarArtworkBorder.Visibility = hideArtwork ? Visibility.Collapsed : Visibility.Visible;
-        BarLyricTextStack.Margin = hideArtwork ? new Thickness(18, 0, 10, 2) : new Thickness(4, 0, 10, 2);
+        BarLyricTextStack.Margin = hideArtwork ? new Thickness(18, 0, 10, 5) : new Thickness(4, 0, 10, 5);
+        BarProgressHitHost.Margin = new Thickness(hideArtwork ? 18 : 4, 0, 18, 4.5);
 
         // Lyrics container visibility inside styles that collapse/swap when lyrics are off
         LyricsStageHost.Visibility = lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
         WideLyricsStageHost.Visibility = lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
         WideEditorialShowcase.Visibility = lyricsVisible ? Visibility.Collapsed : Visibility.Visible;
-        WideJacketCaptionScrim.Visibility = WideJacketTitleStack.Visibility =
-            lyricsVisible && !IsLandscape ? Visibility.Visible : Visibility.Collapsed;
+        WideJacketCaptionScrim.Visibility = !IsLandscape && lyricsVisible && !hideArtwork ? Visibility.Visible : Visibility.Collapsed;
+        WideJacketTitleStack.Visibility = Visibility.Collapsed;
 
         // Apply crisp vessel dimensions, scale, corner radius, and shadow margins
         CardRoot.Margin = new Thickness(spec.ShadowMarginHorizontal, spec.ShadowMarginTop, spec.ShadowMarginHorizontal, spec.ShadowMarginBottom);
@@ -206,6 +245,8 @@ public partial class DesktopMusicCardWindow
         {
             FinishSleeveTransition();
             SyncDesktopMelody();
+            ApplyColorFieldAppearance(animate: false);
+            SyncAmbientMotionSubscription();
         }
         AnchorResizeScaleBadge(style, hideArtwork);
         SyncResizeGaugeHomeTick();
@@ -244,31 +285,39 @@ public partial class DesktopMusicCardWindow
     private void ArrangeWideLayout()
     {
         bool compact = IsLandscape;
-        WideArtworkColumn.Width = new GridLength(_hideArtwork ? 0 : compact ? 190 : 236);
+        WideArtworkColumn.Width = new GridLength(_hideArtwork ? 0 : compact ? 190 :
+            _lyricsVisible ? ArtworkEdgeContinuation.FullBleedWidth(636,272) : 236);
         WideArtworkStageHost.Visibility = _hideArtwork ? Visibility.Collapsed : Visibility.Visible;
         WideArtworkStageHost.Margin = compact ? new Thickness(47, 44, 61, 44) : new Thickness(0);
+        WideReadingCredits.Visibility = !compact && _lyricsVisible && !_hideArtwork ? Visibility.Visible : Visibility.Collapsed;
+        WideArtworkStageHost.Height = double.NaN;
+        WideArtworkStageHost.VerticalAlignment = VerticalAlignment.Stretch;
         WideArtworkStageHost.Clip = compact ? new EllipseGeometry(new Point(41, 41), 41, 41) : null;
         LandscapeRecord.Visibility = LandscapeHardware.Visibility =
             compact && !_hideArtwork ? Visibility.Visible : Visibility.Collapsed;
         WideStandbySleeve.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         WideArtworkPlaceholder.Visibility = compact || _snapshot.Artwork is not null ? Visibility.Collapsed : Visibility.Visible;
         WideArtworkHoverOverlay.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        WideSourceScrim.Visibility = WideSourceNameText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        bool matchedReadingJacket = !compact && _lyricsVisible && !_hideArtwork && _snapshot.Artwork is not null;
+        WideSourceScrim.Visibility = compact || matchedReadingJacket ? Visibility.Collapsed : Visibility.Visible;
+        WideSourceNameText.Visibility = compact || _hideArtwork || matchedReadingJacket ? Visibility.Collapsed : Visibility.Visible;
         WideCompactTrackHeader.Visibility = !compact && _hideArtwork && _lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
         LandscapeCredits.Visibility = compact && _lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
-        WideHeaderRow.Height = new GridLength(compact && _lyricsVisible ? 59 : 34);
-        WideDeckRow.Height = new GridLength(compact ? 59 : 58);
+        WideHeaderRow.Height = new GridLength(compact && _lyricsVisible ? 53 : 32);
+        WideDeckRow.Height = new GridLength(compact ? 53 : _lyricsVisible ? 52 : 58);
         WideTopActionsHost.VerticalAlignment = compact ? VerticalAlignment.Top : VerticalAlignment.Center;
         WideTopActionsHost.Margin = compact ? new Thickness(0, 10, 10, 0) : new Thickness(0, 6, 12, 0);
-        WideLyricViewport.Margin = compact ? new Thickness(14, 0, 18, 0) : new Thickness(22, 0, 20, 0);
+        WideLyricViewport.Margin = compact ? new Thickness(14, 0, 18, 0) : new Thickness(16, 0, 18, 0);
         WideDeck.Margin = compact ? new Thickness(14, 0, 18, 9) : new Thickness(20, 0, 18, 12);
-        WideCurrentLyricText.FontSize = compact ? 15.5 : 19;
-        WideCurrentLyricText.FontWeight = compact ? FontWeights.Medium : FontWeights.SemiBold;
-        WideCurrentSubText.FontSize = 12;
+        WideCurrentLyricText.FontSize = compact ? 17 : 20.5;
+        WideCurrentLyricText.FontWeight = FontWeights.Bold;
+        WideCurrentLyricText.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        WideKineticLyric.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        WideCurrentSubText.FontSize = compact ? 13 : 14;
         WideShowcaseTitle.FontSize = compact ? 17 : 20;
         WideShowcaseTitle.TextWrapping = compact ? TextWrapping.NoWrap : TextWrapping.Wrap;
-        WideShowcaseArtist.Margin = new Thickness(0, compact ? 2 : 6, 0, 0);
-        SyncLandscapeRecord(animate: false);
+        WideShowcaseArtistViewport.Margin = new Thickness(0, compact ? 2 : 6, 0, 0);
+        SyncLandscapeRecord(animate: false); SyncDesktopArtworkContinuity();
     }
 
     private bool? _recordPlaying;
@@ -315,7 +364,7 @@ public partial class DesktopMusicCardWindow
         // Reserve the same line as the label. Never cover the artwork centre, transport or seek target.
         var (slot, left, top) = style switch
         {
-            DesktopCardStyle.LandscapeVinyl => ((UIElement)LandscapeArtist, hideArtwork ? 14 : 204, _lyricsVisible ? 36 : 13),
+            DesktopCardStyle.LandscapeVinyl => ((UIElement)LandscapeArtistViewport, hideArtwork ? 14 : 204, _lyricsVisible ? 36 : 13),
             DesktopCardStyle.FlagshipWidescreen when hideArtwork => (WideCompactTrackHeader, 22, 12),
             DesktopCardStyle.FlagshipWidescreen => (WideSourceNameText, 14, 9),
             DesktopCardStyle.MinimalLyricBar => (BarLyricTextStack, hideArtwork ? 18 : 76, 27),
@@ -354,9 +403,12 @@ public partial class DesktopMusicCardWindow
             : null;
         if (WideLyricsStageHost is not null)
         {
-            var desiredWideMask = drumEnabled && !IsLandscape ? seekMask ?? _wideLyricsCylinderFadeMask : null;
-            if (!ReferenceEquals(WideLyricsStageHost.OpacityMask, desiredWideMask))
-                WideLyricsStageHost.OpacityMask = desiredWideMask;
+            // Use the same fixed viewport fade as the taskbar card; scrolling
+            // must not carry the mask with the rows or clip an upcoming lyric sharply.
+            var wideMask = _activeStyle==DesktopCardStyle.FlagshipWidescreen &&
+                !SystemParameters.HighContrast ? _wideLyricsCylinderFadeMask : null;
+            if (!ReferenceEquals(WideLyricsStageHost.OpacityMask, wideMask))
+                WideLyricsStageHost.OpacityMask = wideMask;
         }
         if (LyricsFadeHost is not null)
         {
@@ -371,23 +423,20 @@ public partial class DesktopMusicCardWindow
     private void ApplyWidescreenDrumRestPose()
     {
         bool drumEnabled = ApplyLyricFadeMasks();
-        double strength = drumEnabled ? 1.0 : 0.0;
 
-        var prevPose = LyricDrumProjectionPolicy.Evaluate(LyricDrumProjectionPolicy.PreviousRestAngleDegrees, strength, allowBlur: false);
-        var nextPose = LyricDrumProjectionPolicy.Evaluate(LyricDrumProjectionPolicy.NextRestAngleDegrees, strength, allowBlur: false);
 
-        WidePrevDrumScale.ScaleX = prevPose.ScaleX;
-        WidePrevDrumScale.ScaleY = prevPose.ScaleY;
-        WidePrevDrumShift.X = prevPose.OffsetX;
 
-        WideNextDrumScale.ScaleX = nextPose.ScaleX;
-        WideNextDrumScale.ScaleY = nextPose.ScaleY;
-        WideNextDrumShift.X = nextPose.OffsetX;
+        WidePrevDrumScale.ScaleX = 1;
+        WidePrevDrumScale.ScaleY = 1;
+        WidePrevDrumShift.X = 0;
 
-        PortraitPrevDrumScale.ScaleX = prevPose.ScaleX;
-        PortraitPrevDrumScale.ScaleY = prevPose.ScaleY;
-        PortraitNextDrumScale.ScaleX = nextPose.ScaleX;
-        PortraitNextDrumScale.ScaleY = nextPose.ScaleY;
+        WideNextDrumScale.ScaleX = 1;
+        WideNextDrumScale.ScaleY = 1;
+        WideNextDrumShift.X = 0;
+
+        // Keep text metrics and JP glyph proportions consistent across preview rows.
+        PortraitPrevDrumScale.ScaleX = PortraitPrevDrumScale.ScaleY = 1;
+        PortraitNextDrumScale.ScaleX = PortraitNextDrumScale.ScaleY = 1;
 
         if (!drumEnabled)
         {
@@ -542,7 +591,7 @@ public partial class DesktopMusicCardWindow
 
     private void SetLyricPreviewEmphasis(bool preview)
     {
-        bool seekable = _snapshot.CanSeek;
+        bool seekable = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced;
         if (_lyricPreview == (preview, seekable))
             return;
         var ink = seekable ? "CardNeighborLyricBrush" : "HiFiContextLyricBrush";
@@ -550,34 +599,34 @@ public partial class DesktopMusicCardWindow
         {
             ApplyLyricFadeMasks();
             PrevLyricText.SetResourceReference(TextBlock.ForegroundProperty, ink);
-            WidePrevLyricText.SetResourceReference(TextBlock.ForegroundProperty, ink);
-            WidePrevSubText.SetResourceReference(TextBlock.ForegroundProperty, ink);
+            WidePrevLyricText.SetResourceReference(TextBlock.ForegroundProperty, "CardWideContextInk");
+            WidePrevSubText.SetResourceReference(TextBlock.ForegroundProperty, "CardWideContextInk");
             PrevLyricText.Opacity = seekable ? 0.94 : 0.46;
-            WidePrevLyricText.Opacity = seekable ? 0.94 : 0.54;
-            WidePrevSubText.Opacity = seekable ? 0.72 : 0.40;
+            WidePrevLyricText.Opacity = .96;
+            WidePrevSubText.Opacity = .96;
         }
 
         // 间奏时突出即将唱的下一句，悬停仍可再增强。/ Emphasize the upcoming line during gaps, leaving room for hover.
         if (preview)
-            NextLyricButton.Resources["CardSeekLyricOpacity"] = WideNextLyricButton.Resources["CardSeekLyricOpacity"] = 0.90;
+            NextLyricButton.Resources["CardSeekLyricOpacity"] = 0.90;
         else if (_lyricPreview.Preview)
         {
             NextLyricButton.Resources.Remove("CardSeekLyricOpacity");
-            WideNextLyricButton.Resources.Remove("CardSeekLyricOpacity");
+
         }
         _lyricPreview = (preview, seekable);
 
         if (preview && !seekable)
             ink = "HiFiDockInkStrongBrush";
         NextLyricText.SetResourceReference(TextBlock.ForegroundProperty, ink);
-        WideNextLyricText.SetResourceReference(TextBlock.ForegroundProperty, ink);
-        WideNextSubText.SetResourceReference(TextBlock.ForegroundProperty, ink);
+        WideNextLyricText.SetResourceReference(TextBlock.ForegroundProperty, preview ? "CardCurrentLyricBrush" : "CardWideContextInk");
+        WideNextSubText.SetResourceReference(TextBlock.ForegroundProperty, preview ? "CardWideSecondaryInk" : "CardWideContextInk");
         NextLyricText.Opacity = preview ? 1 : seekable ? 0.94 : 0.50;
-        WideNextLyricText.Opacity = preview ? 1 : seekable ? 0.94 : 0.58;
-        WideNextSubText.Opacity = preview ? 0.78 : seekable ? 0.72 : 0.42;
-        NextLyricText.FontSize = preview ? 13 : 11.5;
-        WideNextLyricText.FontSize = preview ? 16 : 12.5;
-        WideNextSubText.FontSize = preview ? 12 : 10.5;
+        WideNextLyricText.Opacity = preview ? 1 : .96;
+        WideNextSubText.Opacity = .96;
+        NextLyricText.FontSize = 16;
+        WideNextLyricText.FontSize = preview ? 16 : 13.5;
+        WideNextSubText.FontSize = preview ? 12.5 : 11.5;
     }
 
     private void SyncMultiStyleLyrics(
@@ -587,41 +636,125 @@ public partial class DesktopMusicCardWindow
         bool animateRoll,
         string fallbackCurrent)
     {
+        double? incomingAnchor=null;
+        if(animateRoll && _desktopWheelMotion==0 && !_desktopWasBrowsing &&
+            _activeStyle==DesktopCardStyle.FlagshipWidescreen && IsVisible &&
+            current is not null && ReferenceEquals(_wideExtraNext,current) && WideNextLyricButton.IsVisible)
+            incomingAnchor=WideNextLyricButton.TranslatePoint(new Point(0,0),WideLyricViewport).Y;
+
         var languageMode = LyricLanguagePresentationPolicy.OutsideCapsule(SettingsManager.Current.LyricsLanguageMode);
-        var prevView = LyricLanguagePresentationPolicy.ResolveLine(prev, languageMode);
-        var curView = LyricLanguagePresentationPolicy.ResolveLine(current, languageMode);
-        var nextView = LyricLanguagePresentationPolicy.ResolveLine(next, languageMode);
+        var prevView = LyricLanguagePresentationPolicy.ResolveLine(prev, languageMode, multiline: true);
+        var curView = LyricLanguagePresentationPolicy.ResolveLine(current, languageMode, multiline: true);
+        var nextView = LyricLanguagePresentationPolicy.ResolveLine(next, languageMode, multiline: true);
 
         // Keep an upcoming line on its seek button instead of repeating it as the current lyric.
         string activePrimary = curView.PrimaryText.Length > 0
             ? curView.PrimaryText
-            : prev is not null || next is not null ? "♪" : fallbackCurrent;
+            : prev is null && next is not null ? "•••" :
+              prev is not null || next is not null ? "♪" : fallbackCurrent;
         string activeSub = curView.SecondaryText;
+        var basis = TryFindResource("AppPlayerTextFontFamily") as System.Windows.Media.FontFamily ?? SystemFonts.MessageFontFamily;
+        var doc = _snapshot.Lyrics?.Document;
+        foreach (var b in new[] { PrevLyricText, WidePrevLyricText }) LocalizedLyricTypography.Apply(b, basis, LocalizedLyricTypography.ScriptFor(prevView.PrimaryText, doc));
+        foreach (var b in new[] { CurrentLyricText, WideCurrentLyricText }) LocalizedLyricTypography.Apply(b, basis, LocalizedLyricTypography.ScriptFor(activePrimary, doc));
+        foreach (var b in new[] { NextLyricText, WideNextLyricText }) LocalizedLyricTypography.Apply(b, basis, LocalizedLyricTypography.ScriptFor(nextView.PrimaryText, doc));
+        foreach (var b in new[] { BarPrimaryText, SquareLyricText }) LocalizedLyricTypography.Apply(b, basis, LocalizedLyricTypography.ScriptFor(activePrimary, doc));
+        foreach (var b in new[] { CurrentSubLyricText, WideCurrentSubText, WidePrevSubText, WideNextSubText, BarSecondaryText }) b.Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-TW");
         bool instrumental = current is null && (prev is not null || next is not null);
         CurrentLyricText.Opacity = WideCurrentLyricText.Opacity = instrumental ? 0.42 : 1;
         SetLyricPreviewEmphasis(instrumental && next is not null);
+        bool leadIn = current is null && prev is null && next is not null;
+        if (leadIn)
+        {
+            NextLyricText.FontSize = CurrentLyricText.FontSize;
+            WideNextLyricText.FontSize = WideCurrentLyricText.FontSize;
+        }
+        else
+        {
+            NextLyricText.FontSize = 16;
+            WideNextLyricText.FontSize = instrumental ? 16 : 13.5;
+        }
+        NextLyricText.FontWeight = leadIn ? FontWeights.Bold : FontWeights.SemiBold;
+        WideNextLyricText.FontWeight = leadIn ? FontWeights.Bold : FontWeights.SemiBold;
+        NextLyricText.MaxHeight = leadIn ? 64 : 42;
+        WideNextLyricText.LineHeight = leadIn ? 26 : instrumental ? 21 : 18;
+        WideNextLyricText.MaxHeight = WideNextLyricText.LineHeight * 2;
 
         // 1. Portrait Vinyl (now full bilingual!)
         PrevLyricText.Text = prevView.PrimaryText;
         PrevLyricButton.Visibility = !string.IsNullOrWhiteSpace(prevView.PrimaryText) ? Visibility.Visible : Visibility.Hidden;
-        PrevLyricButton.IsEnabled = _snapshot.CanSeek && prev is not null;
+        PrevLyricButton.IsEnabled = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced && prev is not null;
 
         CurrentLyricText.Text = activePrimary;
+        bool usePortraitTiming = SettingsManager.Current.LyricsSyllableHighlightEnabled &&
+            curView.TimingLine?.Words.Count > 1 && doc?.SyncType != LyricsSyncType.Unsynced;
+        CurrentLyricText.Visibility = usePortraitTiming ? Visibility.Collapsed : Visibility.Visible;
+        PortraitKineticLyric.Visibility = usePortraitTiming ? Visibility.Visible : Visibility.Collapsed;
+        if (usePortraitTiming)
+        {
+            PortraitKineticLyric.LyricFontFamily = CurrentLyricText.FontFamily;
+            PortraitKineticLyric.Language = CurrentLyricText.Language;
+            PortraitKineticLyric.SetLine(activePrimary, false, curView.TimingLine);
+        }
         CurrentSubLyricText.Text = activeSub;
         CurrentSubLyricText.Visibility = !string.IsNullOrWhiteSpace(activeSub) ? Visibility.Visible : Visibility.Collapsed;
 
         NextLyricText.Text = nextView.PrimaryText;
+        PortraitNextSubText.Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-TW");
+        PortraitNextSubText.Text = _hideArtwork ? string.Empty : nextView.SecondaryText;
+        PortraitNextSubText.Visibility = string.IsNullOrWhiteSpace(PortraitNextSubText.Text) ? Visibility.Collapsed : Visibility.Visible;
+        void BindPortraitLine(Button button, TextBlock label, LyricLine? line)
+        {
+            var text = LyricLanguagePresentationPolicy.ResolveLine(line, languageMode).PrimaryText;
+            LocalizedLyricTypography.Apply(label, basis, LocalizedLyricTypography.ScriptFor(text, doc));
+            label.Text = text;
+            button.Tag = line;
+            button.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+            label.Visibility = button.Visibility;
+            button.IsEnabled = line is not null && _snapshot.CanSeek && doc?.SyncType != LyricsSyncType.Unsynced;
+        }
+        LyricLine? StepPortrait(LyricLine? line) => line is not null && doc is not null
+            ? ResolveNeighborLines(doc, line, line.Start).Next : null;
+        var following = _activeStyle == DesktopCardStyle.PortraitVinyl ? StepPortrait(next) : null;
+        BindPortraitLine(PortraitFollowingLyricButton, PortraitFollowingLyricText, following);
+        following = StepPortrait(following);
+        BindPortraitLine(PortraitLookAhead1Button, PortraitLookAhead1Text, following);
+        following = StepPortrait(following);
+        BindPortraitLine(PortraitLookAhead2Button, PortraitLookAhead2Text, following);
+        following = StepPortrait(following);
+        BindPortraitLine(PortraitLookAhead3Button, PortraitLookAhead3Text, following);
+
         NextLyricButton.Visibility = !string.IsNullOrWhiteSpace(nextView.PrimaryText) ? Visibility.Visible : Visibility.Hidden;
-        NextLyricButton.IsEnabled = _snapshot.CanSeek && next is not null;
+        NextLyricButton.IsEnabled = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced && next is not null;
 
         // 2. Flagship Widescreen (3-row bilingual 3D optical cylinder!)
+        _wideHanReading=_activeStyle==DesktopCardStyle.FlagshipWidescreen &&
+            HanLyricReading.Use(doc,curView.PrimaryText,prevView.PrimaryText,nextView.PrimaryText,
+                curView.SecondaryText,prevView.SecondaryText,nextView.SecondaryText);
+        double contextSize=_wideHanReading ? HanLyricReading.ContextSize : 13.5;
+        double contextHeight=_wideHanReading ? HanLyricReading.ContextHeight : 18;
+        WidePrevLyricText.FontSize=contextSize;
+        WidePrevLyricText.LineHeight=contextHeight;
+        WidePrevLyricText.MaxHeight=contextHeight*2;
+        WidePrevLyricButton.Margin=new Thickness(0,0,0,_wideHanReading ? HanLyricReading.Gap : 9);
+        WideNextLyricButton.Margin=new Thickness(0,_wideHanReading ? HanLyricReading.Gap : 9,0,0);
+        if(_wideHanReading)
+        {
+            WideNextLyricText.FontSize=leadIn ? HanLyricReading.MainSize : contextSize;
+            WideNextLyricText.LineHeight=leadIn ? 30 : contextHeight;
+            WideNextLyricText.MaxHeight=WideNextLyricText.LineHeight*2;
+        }
+        WideKineticLyric.UseHanReadingTypography=_wideHanReading;
         WidePrevLyricText.Text = prevView.PrimaryText;
         WidePrevSubText.Text = prevView.SecondaryText;
         WidePrevSubText.Visibility = !string.IsNullOrWhiteSpace(prevView.SecondaryText) ? Visibility.Visible : Visibility.Collapsed;
         WidePrevLyricButton.Visibility = !IsLandscape && !string.IsNullOrWhiteSpace(prevView.PrimaryText) ? Visibility.Visible : Visibility.Collapsed;
-        WidePrevLyricButton.IsEnabled = _snapshot.CanSeek && prev is not null;
+        WidePrevLyricButton.IsEnabled = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced && prev is not null;
 
         WideCurrentLyricText.Text = activePrimary;
+        WideKineticLyric.LyricFontFamily = WideCurrentLyricText.FontFamily;
+        WideKineticLyric.Language = WideCurrentLyricText.Language;
+        WideKineticLyric.SetLine(activePrimary, current is null, curView.TimingLine);
         // With one lyric row the translation takes priority, otherwise show the next phrase.
         string supportingLine = IsLandscape && string.IsNullOrWhiteSpace(activeSub) && current is not null
             ? nextView.PrimaryText : activeSub;
@@ -632,15 +765,19 @@ public partial class DesktopMusicCardWindow
         WideNextSubText.Text = nextView.SecondaryText;
         WideNextSubText.Visibility = !string.IsNullOrWhiteSpace(nextView.SecondaryText) ? Visibility.Visible : Visibility.Collapsed;
         WideNextLyricButton.Visibility = !IsLandscape && !string.IsNullOrWhiteSpace(nextView.PrimaryText) ? Visibility.Visible : Visibility.Collapsed;
-        WideNextLyricButton.IsEnabled = _snapshot.CanSeek && next is not null;
+        WideNextLyricButton.IsEnabled = _snapshot.CanSeek && _snapshot.Lyrics?.Document.SyncType != LyricsSyncType.Unsynced && next is not null;
+        _wideExtraPrevious=prev; _wideExtraNext=next;
+        _wideFocusPreview=instrumental && next is not null;
+        UpdateWideContextRows();
 
         // 3. Minimal Lyric Bar (crisp 2-line lyric focus, falling back cleanly to Title/Artist)
         bool hasRealLyric = _snapshot.IsConnected && !string.IsNullOrWhiteSpace(curView.PrimaryText);
         if (_lyricsVisible && hasRealLyric)
         {
             BarPrimaryText.Text = activePrimary;
-            string secondLine = !string.IsNullOrWhiteSpace(activeSub)
-                ? activeSub
+            string barSub = LyricLanguagePresentationPolicy.ResolveLine(current, languageMode).SecondaryText;
+            string secondLine = !string.IsNullOrWhiteSpace(barSub)
+                ? barSub
                 : (!string.IsNullOrWhiteSpace(nextView.PrimaryText) ? nextView.PrimaryText : $"{_snapshot.Title} · {_snapshot.Artist}".Trim(' ', '·'));
             BarSecondaryText.Text = secondLine;
             BarSecondaryText.Visibility = !string.IsNullOrWhiteSpace(secondLine) ? Visibility.Visible : Visibility.Collapsed;
@@ -664,94 +801,75 @@ public partial class DesktopMusicCardWindow
             SquareLyricText.Visibility = Visibility.Collapsed;
         }
 
-        if (animateRoll)
+        if (_activeStyle == DesktopCardStyle.PortraitVinyl)
+            EaseDesktopLyricAdvance(LyricGlideShift, CurrentLyricRow, CurrentLyricScale, CurrentSubLyricShift, animateRoll, 8, _desktopWheelMotion);
+        else if (UsesWideStage)
         {
-            bool drumEnabled = SettingsManager.Current.FullPanelPresentation.LyricDrumEnabled;
-            int fps = DisplayRefreshRatePolicy.CurrentDesiredFrameRate;
-
-            if (!drumEnabled)
+            bool flagship=_activeStyle==DesktopCardStyle.FlagshipWidescreen;
+            double travel=IsLandscape ? 4 : 7;
+            if(flagship && animateRoll && _desktopWheelMotion==0)
             {
-                // Crisp 1:1 flat editorial switch: 150ms subtle 4-5 DIP vertical glide, zero zoom, zero staggered follow-through.
-                var flatDur = TimeSpan.FromMilliseconds(150);
-                if (_activeStyle == DesktopCardStyle.PortraitVinyl)
+                // A seek or skipped line has no measured origin. Do not invent
+                // an offset: it would first jump down, then glide back up.
+                travel=0;
+                if(incomingAnchor is double before)
                 {
-                    CurrentLyricScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                    CurrentLyricScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-                    CurrentLyricScale.ScaleX = 1.0;
-                    CurrentLyricScale.ScaleY = 1.0;
-                    CurrentSubLyricShift.BeginAnimation(TranslateTransform.YProperty, null);
-                    CurrentSubLyricShift.Y = 0.0;
-
-                    var shiftAnim = new DoubleAnimation(4, 0, flatDur) { EasingFunction = EaseOutCubic };
-                    Timeline.SetDesiredFrameRate(shiftAnim, fps);
-                    LyricGlideShift.BeginAnimation(TranslateTransform.YProperty, shiftAnim);
-                }
-                else if (UsesWideStage)
-                {
-                    WideActiveLyricScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                    WideActiveLyricScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-                    WideActiveLyricScale.ScaleX = 1.0;
-                    WideActiveLyricScale.ScaleY = 1.0;
-                    WideCurrentSubShift.BeginAnimation(TranslateTransform.YProperty, null);
-                    WideCurrentSubShift.Y = 0.0;
-
-                    var shiftAnim = new DoubleAnimation(5, 0, flatDur) { EasingFunction = EaseOutCubic };
-                    Timeline.SetDesiredFrameRate(shiftAnim, fps);
-                    WideLyricGlideShift.BeginAnimation(TranslateTransform.YProperty, shiftAnim);
+                    // Predict the new resting coordinate before WPF arranges the
+                    // window so the first rendered frame starts with the old pose.
+                    travel=ResolveWideAutoGlide(before,MeasureWideRestAnchor(),0);
                 }
             }
-            else
-            {
-                var dur = TimeSpan.FromMilliseconds(390);
-                var subDur = TimeSpan.FromMilliseconds(340);
-                var ease = EaseOutLyricRoll;
-
-                if (_activeStyle == DesktopCardStyle.PortraitVinyl)
-                {
-                    var shiftAnim = new DoubleAnimation(17, 0, dur) { EasingFunction = ease };
-                    var scaleAnim = new DoubleAnimation(0.92, 1.0, dur) { EasingFunction = ease };
-                    Timeline.SetDesiredFrameRate(shiftAnim, fps);
-                    Timeline.SetDesiredFrameRate(scaleAnim, fps);
-                    LyricGlideShift.BeginAnimation(TranslateTransform.YProperty, shiftAnim);
-                    CurrentLyricScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-                    CurrentLyricScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
-
-                    if (CurrentSubLyricText.Visibility == Visibility.Visible)
-                    {
-                        var subShift = new DoubleAnimation(7, 0, subDur)
-                        {
-                            BeginTime = TimeSpan.FromMilliseconds(30),
-                            EasingFunction = ease
-                        };
-                        Timeline.SetDesiredFrameRate(subShift, fps);
-                        CurrentSubLyricShift.BeginAnimation(TranslateTransform.YProperty, subShift);
-                    }
-                }
-                else if (UsesWideStage)
-                {
-                    var shiftAnim = new DoubleAnimation(IsLandscape ? 5 : 22, 0, dur) { EasingFunction = ease };
-                    var scaleAnim = new DoubleAnimation(IsLandscape ? 0.98 : 0.91, 1.0, dur) { EasingFunction = ease };
-                    Timeline.SetDesiredFrameRate(shiftAnim, fps);
-                    Timeline.SetDesiredFrameRate(scaleAnim, fps);
-                    WideLyricGlideShift.BeginAnimation(TranslateTransform.YProperty, shiftAnim);
-                    WideActiveLyricScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-                    WideActiveLyricScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
-
-                    if (WideCurrentSubText.Visibility == Visibility.Visible)
-                    {
-                        var subShift = new DoubleAnimation(IsLandscape ? 2 : 8, 0, subDur)
-                        {
-                            BeginTime = TimeSpan.FromMilliseconds(32),
-                            EasingFunction = ease
-                        };
-                        Timeline.SetDesiredFrameRate(subShift, fps);
-                        WideCurrentSubShift.BeginAnimation(TranslateTransform.YProperty, subShift);
-                    }
-                }
-            }
+            var cadence=current is not null && next is not null ? next.Start-current.Start : double.NaN;
+            EaseDesktopLyricAdvance(WideLyricGlideShift, WideActiveLyricHost, WideActiveLyricScale, WideCurrentSubShift,
+                animateRoll && (!flagship || travel>0 || _desktopWheelMotion!=0), travel, _desktopWheelMotion, fadeActive:!flagship,
+                autoDuration:flagship ? WideAutoGlideDuration(travel,cadence) : null);
         }
     }
 
+    private static void EaseDesktopLyricAdvance(TranslateTransform glide, FrameworkElement active,
+        ScaleTransform zoom, TranslateTransform subShift, bool animate, double distance, int manualSteps, bool fadeActive=true, TimeSpan? autoDuration=null)
+    {
+        // The translated line is part of the same moving block. No stagger
+        // or separately resampled glyph scales on a text-wrap boundary.
+        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        zoom.ScaleX = zoom.ScaleY = 1;
+        subShift.BeginAnimation(TranslateTransform.YProperty, null);
+        subShift.Y = 0;
+        if (!animate)
+        {
+            glide.BeginAnimation(TranslateTransform.YProperty, null);
+            active.BeginAnimation(OpacityProperty, null);
+            return;
+        }
+
+        int fps = DisplayRefreshRatePolicy.CurrentDesiredFrameRate;
+        if (manualSteps != 0)
+        {
+            // Keep the current on-screen pose when the next wheel event arrives.
+            // The whole list glides in the matching direction; no repeated text flash.
+            double from = Math.Clamp(glide.Y + Math.Sign(manualSteps) *
+                (distance + 8 + 3 * Math.Min(2, Math.Abs(manualSteps) - 1)), -42, 42);
+            var browse = new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(230))
+                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
+            Timeline.SetDesiredFrameRate(browse, fps);
+            active.BeginAnimation(OpacityProperty, null);
+            glide.BeginAnimation(TranslateTransform.YProperty, browse, HandoffBehavior.SnapshotAndReplace);
+            return;
+        }
+        var duration = autoDuration ?? TimeSpan.FromMilliseconds(255);
+        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+        var shift = new DoubleAnimationUsingKeyFrames { Duration=duration,FillBehavior=FillBehavior.Stop };
+        shift.KeyFrames.Add(new DiscreteDoubleKeyFrame(distance,KeyTime.FromPercent(0)));
+        shift.KeyFrames.Add(new SplineDoubleKeyFrame(0,KeyTime.FromPercent(1),
+            autoDuration.HasValue ? new KeySpline(.24,.08,.30,1) : new KeySpline(.37,0,.63,1)));
+        var fade = new DoubleAnimation(.82, 1, duration)
+            { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+        Timeline.SetDesiredFrameRate(shift, fps);
+        Timeline.SetDesiredFrameRate(fade, fps);
+        glide.BeginAnimation(TranslateTransform.YProperty, shift);
+        active.BeginAnimation(OpacityProperty, fadeActive ? fade : null);
+    }
     private void SyncMultiStyleFavorites(QQMusicFavoriteState state, bool liked, SolidColorBrush activeIconBrush, string tooltip)
     {
         var vis = state.IsVisible && _snapshot.IsConnected ? Visibility.Visible : Visibility.Collapsed;

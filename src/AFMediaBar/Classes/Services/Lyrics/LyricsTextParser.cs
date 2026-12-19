@@ -136,7 +136,10 @@ public static class LyricsTextParser
 
         var resolvedDuration = durationSeconds ?? request?.DurationSeconds ?? 0d;
         var lines = LyricTimingPolicy.Resolve(drafts, resolvedDuration);
-        return new LyricDocument(lines, syncType == LyricsSyncType.Unknown ? InferSyncType(lines) : syncType, formatName);
+        return new LyricDocument(lines, syncType == LyricsSyncType.Unknown ? InferSyncType(lines) : syncType, formatName)
+        {
+            PronunciationLanguage = CantoneseLyricsPolicy.ReadSourceLanguage(body, formatName)
+        };
     }
 
     /// <summary>

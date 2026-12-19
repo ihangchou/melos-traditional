@@ -300,6 +300,7 @@
                                 SelectedValuePath="Tag">
                                 <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.FollowSystem}" Tag="{x:Static settings:CjkFontPreset.SystemDefault}" />
                                 <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.NotoSansSc}" Tag="{x:Static settings:CjkFontPreset.NotoSansSc}" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.NotoSansTc}" Tag="{x:Static settings:CjkFontPreset.NotoSansTc}" />
                                 <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.MicrosoftYaHei}" Tag="{x:Static settings:CjkFontPreset.MicrosoftYaHei}" />
                                 <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.DengXian}" Tag="{x:Static settings:CjkFontPreset.DengXian}" />
                                 <ComboBoxItem Content="{DynamicResource Loc.Appearance.CjkFont.SimSun}" Tag="{x:Static settings:CjkFontPreset.SimSun}" />

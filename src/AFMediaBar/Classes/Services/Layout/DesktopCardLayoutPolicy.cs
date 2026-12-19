@@ -56,7 +56,7 @@ public static class DesktopCardLayoutPolicy
         {
             DesktopCardStyle.LandscapeVinyl => spec with { BaseWidth = 364 },
             DesktopCardStyle.FlagshipWidescreen => spec with { BaseWidth = 432 },
-            DesktopCardStyle.PortraitVinyl => spec with { BaseHeight = lyricsVisible ? 284 : 194 },
+            DesktopCardStyle.PortraitVinyl => spec with { BaseHeight = lyricsVisible ? 334 : 194 },
             _ => spec
         };
     }
@@ -145,7 +145,7 @@ public static class DesktopCardLayoutPolicy
                 safeStyle, safeSize,
                 BaseWidth: 536,
                 BaseHeight: 170,
-                CornerRadius: 21,
+                CornerRadius: 23,
                 ScaleFactor: scale,
                 ShadowMarginHorizontal: hMargin,
                 ShadowMarginTop: topMargin,
@@ -154,8 +154,8 @@ public static class DesktopCardLayoutPolicy
             DesktopCardStyle.FlagshipWidescreen => new DesktopCardGeometrySpec(
                 safeStyle, safeSize,
                 BaseWidth: 636,
-                BaseHeight: 236,
-                CornerRadius: 20,
+                BaseHeight: lyricsVisible ? 272 : 236,
+                CornerRadius: 24,
                 ScaleFactor: scale,
                 ShadowMarginHorizontal: hMargin,
                 ShadowMarginTop: topMargin,
@@ -165,7 +165,7 @@ public static class DesktopCardLayoutPolicy
                 safeStyle, safeSize,
                 BaseWidth: 576,
                 BaseHeight: 76,
-                CornerRadius: 20,
+                CornerRadius: 19,
                 ScaleFactor: scale,
                 ShadowMarginHorizontal: hMargin,
                 ShadowMarginTop: topMargin,
@@ -175,7 +175,7 @@ public static class DesktopCardLayoutPolicy
                 safeStyle, safeSize,
                 BaseWidth: 272,
                 BaseHeight: 272,
-                CornerRadius: 22,
+                CornerRadius: 24,
                 ScaleFactor: scale,
                 ShadowMarginHorizontal: hMargin,
                 ShadowMarginTop: topMargin,
@@ -184,7 +184,7 @@ public static class DesktopCardLayoutPolicy
             _ => new DesktopCardGeometrySpec(
                 safeStyle, safeSize,
                 BaseWidth: 304,
-                BaseHeight: lyricsVisible ? 544 : 448,
+                BaseHeight: lyricsVisible ? 480 : 448,
                 CornerRadius: 22,
                 ScaleFactor: scale,
                 ShadowMarginHorizontal: hMargin,

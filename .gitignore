@@ -13,3 +13,14 @@ docs/layout-editor-demo.html
 .vscode
 .backup/
 publish/
+
+# Fork local/generated dependencies and logs
+/src/AFMediaBar/Assets/Romanization/packages/
+/src/AFMediaBar/Assets/Romanization/Python/
+__pycache__/
+*.pyc
+.env
+.env.*
+!*.env.example
+*.etl
+*.log

@@ -206,33 +206,8 @@
     const factor=Math.max(frame.w/sw,frame.h/sh),dw=sw*factor,dh=sh*factor;
     ctx.drawImage(poster,(frame.w-dw)/2,(frame.h-dh)/2,dw,dh);
   }
-  function drawRecording(ctx,frame){
-    if (!poster) {
-      poster = new Image();
-      poster.onload = () => document.dispatchEvent(new CustomEvent('focusbackgroundready', { detail: 'mist' }));
-      poster.src = 'atmosphere/first-frame.jpg';
-    }
-    if (frame.reduced || frame.paused || document.hidden) {
-      if (playRequested) pauseVideo();
-    } else {
-      if (!video) {
-        video = document.createElement('video');
-        video.muted = true;
-        video.loop = true;
-        video.playsInline = true;
-        video.src = 'atmosphere/mist-loop.mp4';
-      }
-      if (!playRequested) {
-        playRequested = true;
-        video.play().catch(() => { playRequested = false; });
-      }
-    }
-    const src=!frame.reduced && video?.readyState>=2?video:poster.naturalWidth?poster:null;
-    if(!src){ctx.fillStyle=settings.colorBase;ctx.fillRect(0,0,frame.w,frame.h);return}
-    const sw=src.videoWidth||src.naturalWidth,sh=src.videoHeight||src.naturalHeight;
-    const factor=Math.max(frame.w/sw,frame.h/sh),dw=sw*factor,dh=sh*factor;
-    ctx.drawImage(src,(frame.w-dw)/2,(frame.h-dh)/2,dw,dh);
-  }
+  function drawRecording(ctx,frame){ drawPosterFrame(ctx,frame); }
+
   function drawBackground(ctx,frame){
     isMistActive = true;
     if(renderer===undefined)renderer=initWebGL();

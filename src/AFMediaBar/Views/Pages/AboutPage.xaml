@@ -320,7 +320,7 @@
                             Description="{DynamicResource Loc.Update.PreviewCard.Description}"
                             Title="{DynamicResource Loc.Update.PreviewCard.Title}">
                             <ui:Button
-                                x:Name="PreviewUpdateCardButton"
+                                x:Name="PreviewUpdateCardButton" IsEnabled="{Binding ViewModel.BuiltInUpdatesAvailable}"
                                 Click="OnPreviewUpdateCardClick"
                                 Content="{DynamicResource Loc.Update.Action.PreviewCard}"
                                 Icon="{ui:SymbolIcon Sparkle24}"

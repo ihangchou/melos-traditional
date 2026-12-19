@@ -30,7 +30,7 @@
     Typography.NumeralAlignment="Tabular"
     Typography.NumeralStyle="Lining"
     TextOptions.TextFormattingMode="Ideal"
-    TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Animated"
+    TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed"
     MouseEnter="Window_MouseEnter"
     MouseLeave="Window_MouseLeave"
     PreviewMouseWheel="Window_PreviewMouseWheel"
@@ -51,7 +51,7 @@
                         <GradientStop Color="#D8FFFFFF" Offset="0" />
                         <GradientStop Color="#FFFFFFFF" Offset="1" />
                     </LinearGradientBrush>
-                    <SolidColorBrush x:Key="CardArtworkHoverVeil" Color="#2E090B10" />
+                    <SolidColorBrush x:Key="CardArtworkHoverVeil" Color="#21090B10" />
                     <SolidColorBrush x:Key="CardArtworkHoverDisc" Color="#C411141C" />
                     <SolidColorBrush x:Key="CardSquareDisc" Color="#4810141E" />
                     <SolidColorBrush x:Key="CardSquareDiscHover" Color="#6610141E" />
@@ -71,9 +71,9 @@
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="CardWideArtworkCaption" StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#00000000" Offset="0" />
-                        <GradientStop Color="#17000000" Offset="0.14" />
-                        <GradientStop Color="#94000000" Offset="0.54" />
-                        <GradientStop Color="#AC000000" Offset="0.735" />
+                        <GradientStop Color="#29000000" Offset="0.14" />
+                        <GradientStop Color="#AD000000" Offset="0.48" />
+                        <GradientStop Color="#D8000000" Offset="0.735" />
                         <GradientStop Color="#E6000000" Offset="1" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="CardSquareArtworkCaption" StartPoint="0,0" EndPoint="0,1">
@@ -172,8 +172,9 @@
 
             <!-- Left-aligned context lyric button for Flagship Widescreen stage -->
             <Style x:Key="WideContextLyricButton" TargetType="Button" BasedOn="{StaticResource CardContextLyricButton}">
+                <Setter Property="Opacity" Value="1" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             </Style>
 
             <!-- Style Switcher 2x2 Tile Button -->
@@ -543,6 +544,10 @@
                             </Grid>
                         </Grid>
 
+                        <Grid x:Name="WideArtworkContinuationHost" Grid.ColumnSpan="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                              IsHitTestVisible="False" Visibility="Collapsed">
+                            <Image x:Name="WideArtworkContinuation" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Grid>
                         <Grid x:Name="WideArtworkStageHost" Grid.Column="0" ClipToBounds="True">
                             <Grid x:Name="WideArtworkPlaceholder" IsHitTestVisible="False">
                                 <components:StandbySleeveArt x:Name="WideStandbySleeve" SleeveLayout="SourceAndCaption" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
@@ -551,6 +556,17 @@
                                 <Image.RenderTransform><RotateTransform x:Name="RecordSpin" /></Image.RenderTransform>
                             </Image>
 
+                            <Grid x:Name="WideMotionCoverLayers" IsHitTestVisible="False" ClipToBounds="True">
+<MediaElement x:Name="WideMotionCover" Stretch="UniformToFill"
+                                          IsHitTestVisible="False" Opacity="0" IsMuted="True" Volume="0"
+                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
+                                          MediaOpened="MotionCoverOpened" MediaEnded="MotionCoverEnded" MediaFailed="MotionCoverFailed" />
+<MediaElement x:Name="WideMotionCoverNext" Stretch="UniformToFill"
+                                          IsHitTestVisible="False" Opacity="0" IsMuted="True" Volume="0"
+                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
+                                          MediaOpened="MotionCoverOpened" MediaEnded="MotionCoverEnded" MediaFailed="MotionCoverFailed" />
+</Grid>
+
                             <!-- Soft borderless top vignette so borderless source label stays effortlessly legible on bright white covers -->
                             <Border x:Name="WideSourceScrim" VerticalAlignment="Top" IsHitTestVisible="False">
                                 <Border.Style>
@@ -558,24 +574,32 @@
                                         <Setter Property="Height" Value="64" />
                                         <Setter Property="Background" Value="{StaticResource CardWideArtworkHeader}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Source, ElementName=WideArtworkImage}" Value="{x:Null}">
+                                            <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Source, ElementName=WideArtworkImage}" Value="{x:Null}" />
+                                                <Condition Binding="{Binding Tag, ElementName=WideMotionCoverLayers}" Value="{x:Null}" />
+                                            </MultiDataTrigger.Conditions>
                                                 <Setter Property="Height" Value="50" />
                                                 <Setter Property="Background" Value="{DynamicResource CardWideHeaderScrim}" />
-                                            </DataTrigger>
+                                            </MultiDataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
                             </Border>
 
                             <!-- Soft bottom scrim for razor-sharp track & artist legibility -->
-                            <Border x:Name="WideJacketCaptionScrim" Height="116" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                            <Border x:Name="WideJacketCaptionScrim" Height="104" Opacity="1" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{StaticResource CardWideArtworkCaption}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Source, ElementName=WideArtworkImage}" Value="{x:Null}">
+                                            <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Source, ElementName=WideArtworkImage}" Value="{x:Null}" />
+                                                <Condition Binding="{Binding Tag, ElementName=WideMotionCoverLayers}" Value="{x:Null}" />
+                                            </MultiDataTrigger.Conditions>
                                                 <Setter Property="Background" Value="{DynamicResource CardWideCaptionScrim}" />
-                                            </DataTrigger>
+                                            </MultiDataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
@@ -589,9 +613,9 @@
 
                             <!-- Hover Play/Pause Glass Disc -->
                             <Border x:Name="WideArtworkHoverOverlay" Background="{DynamicResource CardArtworkHoverVeil}" Opacity="0" IsHitTestVisible="False">
-                                <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource CardArtworkHoverDisc}" BorderBrush="#52FFFFFF" BorderThickness="0.9"
+                                <Border x:Name="WideArtworkHoverDisc" Width="32" Height="32" CornerRadius="16" Background="{DynamicResource CardArtworkHoverDisc}" BorderBrush="#3CFFFFFF" BorderThickness="0.75"
                                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-16,0,0">
-                                    <components:HiFiTransportIcon x:Name="WideArtworkHoverIcon" Glyph="Playback" Width="16" Height="16"
+                                    <components:HiFiTransportIcon x:Name="WideArtworkHoverIcon" Glyph="Playback" Width="13" Height="13"
                                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                             </Border>
@@ -615,12 +639,34 @@
 
                             <!-- Editorial Title & Artist anchored on bottom-left of album jacket -->
                             <StackPanel x:Name="WideJacketTitleStack" VerticalAlignment="Bottom" Margin="15,0,15,14" IsHitTestVisible="False">
-                                <TextBlock x:Name="WideTitleText" FontSize="15.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource CardJacketTitleInk}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="WideArtistText" Margin="0,2,0,0" FontSize="11.5"
-                                           Foreground="{DynamicResource CardWideArtistInk}" Opacity="0.88" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <Canvas x:Name="WideTitleTextViewport" Height="22" HorizontalAlignment="Stretch" ClipToBounds="True"><TextBlock x:Name="WideTitleText" Style="{StaticResource HiFiTrackTitleText}" Width="{Binding ActualWidth, ElementName=WideTitleTextViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True"
+                                           Foreground="{DynamicResource CardJacketTitleInk}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></Canvas>
+                                <Canvas x:Name="WideArtistTextViewport" Height="18" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,2,0,0">
+                                    <TextBlock x:Name="WideArtistText" Style="{StaticResource HiFiTrackArtistText}"
+                                           Foreground="{DynamicResource CardWideArtistInk}" Opacity="0.88" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Width="{Binding ActualWidth, ElementName=WideArtistTextViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
                             </StackPanel>
                         </Grid>
+
+                        <StackPanel x:Name="WideReadingCredits" Grid.Column="0" VerticalAlignment="Bottom" Margin="16,0,0,12" Visibility="Collapsed">
+                            <Canvas x:Name="WideReadingTitleViewport" Height="24" ClipToBounds="True">
+                                <Canvas.OpacityMask>
+                                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                        <GradientStop Offset="0" Color="White" />
+                                        <GradientStop Offset="0.94" Color="White" />
+                                        <GradientStop Offset="1" Color="Transparent" />
+                                    </LinearGradientBrush>
+                                </Canvas.OpacityMask>
+                                <TextBlock x:Name="WideReadingTitle" Style="{StaticResource HiFiTrackTitleText}" Text="{Binding Text,ElementName=WideTitleText}" Width="{Binding ActualWidth,ElementName=WideReadingTitleViewport}"
+                                           components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True"
+                                           Foreground="{Binding Foreground,ElementName=WideTitleText,Mode=OneWay}"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" />
+                            </Canvas>
+                            <Canvas x:Name="WideReadingArtistViewport" Height="18" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,2,44,0">
+                                    <TextBlock x:Name="WideReadingArtist" Style="{StaticResource HiFiTrackArtistText}" Text="{Binding Text,ElementName=WideArtistText}" Height="18"
+                                       Foreground="{Binding Foreground,ElementName=WideArtistText,Mode=OneWay}" Opacity="0.88" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Width="{Binding ActualWidth, ElementName=WideReadingArtistViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
+                        </StackPanel>
 
                         <!-- Pivot, counterweight, polished arm and brass stylus share a single rigid transform. -->
                         <Canvas x:Name="LandscapeHardware" IsHitTestVisible="False" Visibility="Collapsed"
@@ -684,22 +730,24 @@
 
                                 <Grid x:Name="LandscapeCredits" Grid.ColumnSpan="2" Margin="14,12,17,0" VerticalAlignment="Top" Visibility="Collapsed">
                                     <Canvas x:Name="LandscapeTitleViewport" Margin="0,0,110,0" Height="25" VerticalAlignment="Top" ClipToBounds="True">
-                                        <TextBlock Text="{Binding Text, ElementName=WideTitleText}" Width="{Binding ActualWidth, ElementName=LandscapeTitleViewport}"
-                                                   components:HoverTitleMarquee.Enabled="True" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                                   FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource HiFiDockInkStrongBrush}"
+                                        <TextBlock Style="{StaticResource HiFiTrackTitleText}" Text="{Binding Text, ElementName=WideTitleText}" Width="{Binding ActualWidth, ElementName=LandscapeTitleViewport}"
+                                                   components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                                   FontSize="18" Foreground="{DynamicResource HiFiDockInkStrongBrush}"
                                                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                     </Canvas>
-                                    <TextBlock x:Name="LandscapeArtist" Text="{Binding Text, ElementName=WideArtistText}" FontSize="12"
-                                               Foreground="{DynamicResource HiFiDockInkBrush}" Opacity="0.76" Margin="0,26,0,0"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                    <Canvas x:Name="LandscapeArtistViewport" Height="18" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,26,0,0" VerticalAlignment="Top">
+                                    <TextBlock x:Name="LandscapeArtist" Style="{StaticResource HiFiTrackArtistText}" Text="{Binding Text, ElementName=WideArtistText}"
+                                               Foreground="{DynamicResource HiFiDockInkBrush}" Opacity="0.76"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Width="{Binding ActualWidth, ElementName=LandscapeArtistViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
                                 </Grid>
 
-                                <TextBlock x:Name="WideCompactTrackHeader" Grid.Column="0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                           VerticalAlignment="Center" Margin="22,6,8,0"
+                                <Canvas x:Name="WideCompactTrackHeaderViewport" Height="22" HorizontalAlignment="Stretch" ClipToBounds="True" Grid.Column="0" VerticalAlignment="Center" Margin="22,6,8,0" Visibility="{Binding Visibility, ElementName=WideCompactTrackHeader}"><TextBlock x:Name="WideCompactTrackHeader" Width="{Binding ActualWidth, ElementName=WideCompactTrackHeaderViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True"  ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                           VerticalAlignment="Center" 
                                            FontSize="11.5" FontWeight="Medium"
                                            Foreground="{DynamicResource HiFiDockInkBrush}" Opacity="0.76"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           Visibility="Collapsed" />
+                                           Visibility="Collapsed" /></Canvas>
 
                                 <StackPanel x:Name="WideTopActionsHost" IsKeyboardFocusWithinChanged="UtilityFocus_Changed" Grid.Column="1" Orientation="Horizontal"
                                             HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -709,7 +757,7 @@
                                            ToolTip="{DynamicResource Loc.DesktopCard.Style.ButtonTooltip}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Click="StyleButton_Click">
-                                    <ui:SymbolIcon Symbol="Grid24" FontSize="12.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                    <components:ApplePlayerIcon Symbol="Grid24" FontSize="12.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                                 <ui:Button x:Name="WidePinButton" Width="26" Height="26" Margin="0,0,2,0"
                                            Style="{StaticResource HiFiColorFieldButton}"
@@ -717,61 +765,52 @@
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Click="PinButton_Click">
                                     <Grid Width="22" Height="22">
-                                        <ui:SymbolIcon x:Name="WidePinIcon" Symbol="Pin20" Filled="True" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <components:ApplePlayerIcon x:Name="WidePinIcon" Symbol="Pin20" Filled="True" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                     </Grid>
                                 </ui:Button>
                                 <ui:Button x:Name="WideFocusButton" Width="26" Height="26" Margin="0,0,2,0"
                                            Style="{StaticResource HiFiColorFieldButton}"
-                                           ToolTip="{DynamicResource Loc.Panel.Utility.FocusLyrics}"
+                                           ToolTip="{DynamicResource Loc.Panel.Utility.FullScreenPlayer}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Click="FocusModeButton_Click">
-                                    <ui:SymbolIcon Symbol="FullScreenMaximize20" FontSize="12.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                    <components:ApplePlayerIcon Symbol="FullScreenMaximize20" FontSize="12.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                                 <ui:Button x:Name="WideCloseButton" Width="26" Height="26"
                                            Style="{StaticResource HiFiColorFieldButton}"
                                            ToolTip="{DynamicResource Loc.Common.Close}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Click="CloseButton_Click">
-                                    <ui:SymbolIcon Symbol="Dismiss16" FontSize="11.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                    <components:ApplePlayerIcon Symbol="Dismiss16" FontSize="11.5" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                                 </StackPanel>
                             </Grid>
 
                             <!-- Row 1: 3-Row Bilingual 3D Optical Cylinder Lyric Stage (or Editorial Track Showcase when lyrics hidden) -->
-                            <Grid x:Name="WideLyricViewport" Grid.Row="1" Margin="22,0,20,0" ClipToBounds="True">
+                            <Grid x:Name="WideLyricViewport" Grid.Row="1" Margin="22,0,20,0" ClipToBounds="True" SizeChanged="WideLyricViewport_SizeChanged">
                                 <Grid x:Name="WideMelodyHost" IsHitTestVisible="False" />
-                                <Grid x:Name="WideLyricsStageHost" VerticalAlignment="Stretch">
-                                    <Grid.OpacityMask>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#00FFFFFF" Offset="0.00" />
-                                            <GradientStop Color="#F4FFFFFF" Offset="0.065" />
-                                            <GradientStop Color="#FFFFFFFF" Offset="0.26" />
-                                            <GradientStop Color="#FFFFFFFF" Offset="0.74" />
-                                            <GradientStop Color="#F4FFFFFF" Offset="0.935" />
-                                            <GradientStop Color="#00FFFFFF" Offset="1.00" />
-                                        </LinearGradientBrush>
-                                    </Grid.OpacityMask>
+                                <Grid x:Name="WideLyricsStageHost" VerticalAlignment="Stretch" OpacityMask="{StaticResource BilingualDrumFadeMask}" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Animated">
 
-                                    <StackPanel x:Name="WideLyricRowsStack" VerticalAlignment="Center" TextOptions.TextHintingMode="Animated">
+                                    <StackPanel x:Name="WideLyricRowsStack" VerticalAlignment="Center">
                                         <StackPanel.RenderTransform>
                                             <TranslateTransform x:Name="WideLyricGlideShift" />
                                         </StackPanel.RenderTransform>
 
                                         <!-- Previous lyric + sub -->
+                                        <StackPanel x:Name="WideEarlierContext" />
                                         <Button x:Name="WidePrevLyricButton" Style="{StaticResource WideContextLyricButton}"
-                                                Margin="0,0,0,7" Click="PrevLyricButton_Click" RenderTransformOrigin="0,0.5">
+                                                Margin="0,0,0,9" Click="PrevLyricButton_Click" RenderTransformOrigin="0,0.5">
                                             <Button.RenderTransform>
                                                 <TransformGroup>
-                                                    <ScaleTransform x:Name="WidePrevDrumScale" ScaleX="0.96" ScaleY="0.89" />
+                                                    <ScaleTransform x:Name="WidePrevDrumScale" ScaleX="0.99" ScaleY="0.98" />
                                                     <TranslateTransform x:Name="WidePrevDrumShift" />
                                                 </TransformGroup>
                                             </Button.RenderTransform>
                                             <StackPanel>
-                                                <TextBlock x:Name="WidePrevLyricText" FontSize="12.5" FontWeight="Medium" Opacity="0.86"
-                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="WidePrevSubText" Margin="0,1,0,0" FontSize="11" Opacity="0.82"
-                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                                                <Grid ClipToBounds="False"><TextBlock x:Name="WidePrevLyricText" FontSize="13.5" FontWeight="SemiBold" LineStackingStrategy="BlockLineHeight" LineHeight="18" Opacity="0.96"
+                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WidePrevLyricText}" Ink="{Binding Foreground, ElementName=WidePrevLyricText}" Visibility="{Binding Visibility, ElementName=WidePrevLyricText}" Opacity="{Binding Opacity, ElementName=WidePrevLyricText}" Margin="{Binding Margin, ElementName=WidePrevLyricText}" RenderTransform="{Binding RenderTransform, ElementName=WidePrevLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WidePrevLyricText}" /></Grid>
+                                                <Grid ClipToBounds="False"><TextBlock x:Name="WidePrevSubText" Margin="0,2,0,0" FontSize="11.5" FontWeight="Medium" LineStackingStrategy="BlockLineHeight" LineHeight="16" Opacity="0.96"
+                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WidePrevSubText}" Ink="{Binding Foreground, ElementName=WidePrevSubText}" Visibility="{Binding Visibility, ElementName=WidePrevSubText}" Opacity="{Binding Opacity, ElementName=WidePrevSubText}" Margin="{Binding Margin, ElementName=WidePrevSubText}" RenderTransform="{Binding RenderTransform, ElementName=WidePrevSubText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WidePrevSubText}" /></Grid>
                                             </StackPanel>
                                         </Button>
 
@@ -780,35 +819,36 @@
                                             <StackPanel.RenderTransform>
                                                 <ScaleTransform x:Name="WideActiveLyricScale" ScaleX="1" ScaleY="1" />
                                             </StackPanel.RenderTransform>
-                                            <TextBlock x:Name="WideCurrentLyricText" FontSize="19" FontWeight="SemiBold"
+                                            <Grid ClipToBounds="False" Background="Transparent" MouseLeftButtonUp="ActiveLyric_MouseLeftButtonUp" Cursor="Hand"><components:KineticLyricPresenter x:Name="WideKineticLyric" NativeWordSweep="True" WrapLongLyrics="True" EditorialWeight="True" VerticalAlignment="Center" IsHitTestVisible="False" LyricFontFamily="{DynamicResource AppPlayerTextFontFamily}" /><TextBlock x:Name="WideCurrentLyricText" Visibility="Collapsed" FontSize="19" FontWeight="Bold"
                                                        Foreground="{DynamicResource CardCurrentLyricBrush}"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                            <TextBlock x:Name="WideCurrentSubText" Margin="0,3,0,0" FontSize="12" FontWeight="Normal" Opacity="{DynamicResource CardWideSubOpacity}"
-                                                       Foreground="{DynamicResource CardSecondaryLyricBrush}"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed">
+                                                       TextWrapping="Wrap" TextTrimming="None"
+                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WideCurrentLyricText}" Ink="{Binding Foreground, ElementName=WideCurrentLyricText}" Visibility="{Binding Visibility, ElementName=WideCurrentLyricText}" Opacity="{Binding Opacity, ElementName=WideCurrentLyricText}" Margin="{Binding Margin, ElementName=WideCurrentLyricText}" RenderTransform="{Binding RenderTransform, ElementName=WideCurrentLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WideCurrentLyricText}" /></Grid>
+                                            <Grid ClipToBounds="False"><TextBlock x:Name="WideCurrentSubText" Margin="0,5,0,0" FontSize="14" FontWeight="Medium" LineStackingStrategy="BlockLineHeight" LineHeight="20" Opacity="{DynamicResource CardWideSubOpacity}"
+                                                       Foreground="{DynamicResource CardWideSecondaryInk}"
+                                                       TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed">
                                                 <TextBlock.RenderTransform>
                                                     <TranslateTransform x:Name="WideCurrentSubShift" />
                                                 </TextBlock.RenderTransform>
-                                            </TextBlock>
+                                            </TextBlock><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WideCurrentSubText}" Ink="{Binding Foreground, ElementName=WideCurrentSubText}" Visibility="{Binding Visibility, ElementName=WideCurrentSubText}" Opacity="{Binding Opacity, ElementName=WideCurrentSubText}" Margin="{Binding Margin, ElementName=WideCurrentSubText}" RenderTransform="{Binding RenderTransform, ElementName=WideCurrentSubText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WideCurrentSubText}" /></Grid>
                                         </StackPanel>
 
                                         <!-- Next lyric + sub -->
                                         <Button x:Name="WideNextLyricButton" Style="{StaticResource WideContextLyricButton}"
-                                                Margin="0,7,0,0" Click="NextLyricButton_Click" RenderTransformOrigin="0,0.5">
+                                                Margin="0,9,0,0" Click="NextLyricButton_Click" RenderTransformOrigin="0,0.5">
                                             <Button.RenderTransform>
                                                 <TransformGroup>
-                                                    <ScaleTransform x:Name="WideNextDrumScale" ScaleX="0.96" ScaleY="0.89" />
+                                                    <ScaleTransform x:Name="WideNextDrumScale" ScaleX="0.99" ScaleY="0.98" />
                                                     <TranslateTransform x:Name="WideNextDrumShift" />
                                                 </TransformGroup>
                                             </Button.RenderTransform>
                                             <StackPanel>
-                                                <TextBlock x:Name="WideNextLyricText" FontSize="12.5" FontWeight="Medium" Opacity="0.86"
-                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="WideNextSubText" Margin="0,1,0,0" FontSize="11" Opacity="0.82"
-                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                                                <Grid ClipToBounds="False"><TextBlock x:Name="WideNextLyricText" FontSize="13.5" FontWeight="SemiBold" LineStackingStrategy="BlockLineHeight" LineHeight="18" Opacity="0.96"
+                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WideNextLyricText}" Ink="{Binding Foreground, ElementName=WideNextLyricText}" Visibility="{Binding Visibility, ElementName=WideNextLyricText}" Opacity="{Binding Opacity, ElementName=WideNextLyricText}" Margin="{Binding Margin, ElementName=WideNextLyricText}" RenderTransform="{Binding RenderTransform, ElementName=WideNextLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WideNextLyricText}" /></Grid>
+                                                <Grid ClipToBounds="False"><TextBlock x:Name="WideNextSubText" Margin="0,2,0,0" FontSize="11.5" FontWeight="Medium" LineStackingStrategy="BlockLineHeight" LineHeight="16" Opacity="0.96"
+                                                           Foreground="{DynamicResource HiFiContextLyricBrush}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=WideNextSubText}" Ink="{Binding Foreground, ElementName=WideNextSubText}" Visibility="{Binding Visibility, ElementName=WideNextSubText}" Opacity="{Binding Opacity, ElementName=WideNextSubText}" Margin="{Binding Margin, ElementName=WideNextSubText}" RenderTransform="{Binding RenderTransform, ElementName=WideNextSubText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=WideNextSubText}" /></Grid>
                                             </StackPanel>
                                         </Button>
+                                        <StackPanel x:Name="WideLaterContext" />
                                     </StackPanel>
                                 </Grid>
 
@@ -817,16 +857,18 @@
                                     <TextBlock x:Name="WideShowcaseTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="20" FontWeight="SemiBold"
                                                Foreground="{DynamicResource HiFiDockInkStrongBrush}"
                                                TextWrapping="Wrap" MaxHeight="56" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="WideShowcaseArtist" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,6,0,0" FontSize="13.5" Opacity="0.74"
+                                    <Canvas x:Name="WideShowcaseArtistViewport" Height="20" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,6,0,0">
+                                    <TextBlock x:Name="WideShowcaseArtist" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="13.5" Opacity="0.74"
                                                Foreground="{DynamicResource HiFiDockInkBrush}"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Width="{Binding ActualWidth, ElementName=WideShowcaseArtistViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
                                 </StackPanel>
                             </Grid>
 
                             <!-- Row 2: Integrated Seekable Progress Slit + Seamless Transport Deck -->
                             <StackPanel x:Name="WideDeck" Grid.Row="2" VerticalAlignment="Bottom" Margin="20,0,18,12">
-                                <Slider x:Name="WideProgressSlider" Minimum="0" Maximum="1" SmallChange="0.02" LargeChange="0.05"
-                                        Height="12" Margin="-6,0,-6,4" Style="{StaticResource HiFiProgressSlider}"
+                                <Slider x:Name="WideProgressSlider" components:GlassSliderMotion.NativeScrubFeedback="True" Minimum="0" Maximum="1" SmallChange="0.02" LargeChange="0.05"
+                                        Height="14" Margin="-6,0,-6,4" Style="{StaticResource HiFiEdgeProgressSlider}"
                                         IsMoveToPointEnabled="False"
                                         AutomationProperties.Name="{DynamicResource Loc.Panel.FullPanel.Progress}"
                                         MouseMove="ProgressSlider_MouseMove"
@@ -854,9 +896,9 @@
                                                    ToolTip="{DynamicResource Loc.Common.PreviousTrack}" Click="PreviousButton_Click">
                                             <components:HiFiTransportIcon Glyph="Previous" Width="13.5" Height="13.5" Opacity="0.92" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                         </ui:Button>
-                                        <ui:Button x:Name="WidePlayButton" Width="34" Height="34" Style="{StaticResource HiFiPlayOrbButton}"
+                                        <ui:Button x:Name="WidePlayButton" Width="34" Height="34" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Common.PlayPause}" Click="PlayButton_Click">
-                                            <components:HiFiTransportIcon x:Name="WidePlayPauseIcon" Glyph="Playback" Width="14.5" Height="14.5" Foreground="{DynamicResource HiFiPlayOrbInkBrush}" />
+                                            <components:HiFiTransportIcon x:Name="WidePlayPauseIcon" Glyph="Playback" Width="21" Height="21" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                         </ui:Button>
                                         <ui:Button x:Name="WideNextButton" Width="28" Height="28" Margin="6,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Common.NextTrack}" Click="NextButton_Click">
@@ -889,10 +931,17 @@
                          Signature vertical album card with zero-VRAM layered cover shadow,
                          full bilingual 3-line lyrics, progress slit, and app-grade transport.
                          ========================================================================= -->
-                    <StackPanel x:Name="PortraitVinylStage" Panel.ZIndex="1" Visibility="Visible">
+                    <Grid x:Name="PortraitVinylStage" Panel.ZIndex="1" Visibility="Visible">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
                         <!-- 1. Top Utility Bar (Source pill left; Style · Pin · Focus · Close right) -->
-                        <Grid x:Name="TopUtilityBar" Height="26" Margin="16,10,12,6">
+                        <Grid x:Name="TopUtilityBar" Grid.Row="0" Height="26" Margin="16,10,12,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -928,7 +977,7 @@
                                     ToolTip="{DynamicResource Loc.DesktopCard.Style.ButtonTooltip}"
                                     AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                     Click="StyleButton_Click">
-                                    <ui:SymbolIcon
+                                    <components:ApplePlayerIcon
                                         Symbol="Grid24"
                                         FontSize="12.5"
                                         HorizontalAlignment="Center"
@@ -946,7 +995,7 @@
                                     AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                     Click="PinButton_Click">
                                     <Grid Width="22" Height="22">
-                                        <ui:SymbolIcon
+                                        <components:ApplePlayerIcon
                                             x:Name="PinIcon"
                                             Symbol="Pin20"
                                             Filled="True"
@@ -963,10 +1012,10 @@
                                     Height="26"
                                     Margin="0,0,2,0"
                                     Style="{StaticResource HiFiColorFieldButton}"
-                                    ToolTip="{DynamicResource Loc.Panel.Utility.FocusLyrics}"
+                                    ToolTip="{DynamicResource Loc.Panel.Utility.FullScreenPlayer}"
                                     AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                     Click="FocusModeButton_Click">
-                                    <ui:SymbolIcon
+                                    <components:ApplePlayerIcon
                                         Symbol="FullScreenMaximize20"
                                         FontSize="12.5"
                                         HorizontalAlignment="Center"
@@ -982,7 +1031,7 @@
                                     ToolTip="{DynamicResource Loc.Common.Close}"
                                     AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                     Click="CloseButton_Click">
-                                    <ui:SymbolIcon
+                                    <components:ApplePlayerIcon
                                         Symbol="Dismiss16"
                                         FontSize="11.5"
                                         HorizontalAlignment="Center"
@@ -992,9 +1041,12 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 2. Hero Album Cover Stage (256 x 256 DIP, zero-VRAM layered drop shadow) -->
+                        <!-- Compact artwork and metadata share one row in lyrics mode. -->
+                        <Grid x:Name="PortraitTrackBand" Grid.Row="1">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid
-                            x:Name="ArtworkStageHost"
+                            x:Name="ArtworkStageHost" Grid.Row="0" Grid.ColumnSpan="2"
                             Width="256"
                             Height="256"
                             HorizontalAlignment="Center"
@@ -1005,14 +1057,16 @@
                             </Grid.RenderTransform>
 
                             <!-- Zero-VRAM layered soft cast drop shadow beneath album cover -->
+                            <Grid x:Name="PortraitArtworkShadow" IsHitTestVisible="False">
                             <Border Margin="1,16,1,-14" CornerRadius="22" Background="#0C000000" IsHitTestVisible="False" />
                             <Border Margin="4,13,4,-10" CornerRadius="19" Background="#16000000" IsHitTestVisible="False" />
                             <Border Margin="7,10,7,-6" CornerRadius="17" Background="#22000000" IsHitTestVisible="False" />
+                            </Grid>
 
                             <Border x:Name="ArtworkFrame" Width="256" Height="256" CornerRadius="16" ClipToBounds="True">
                                 <Grid ClipToBounds="True">
                                     <Grid.Clip>
-                                        <RectangleGeometry Rect="0,0,256,256" RadiusX="16" RadiusY="16" />
+                                        <RectangleGeometry x:Name="PortraitArtworkClip" Rect="0,0,256,256" RadiusX="16" RadiusY="16" />
                                     </Grid.Clip>
 
                                     <Grid x:Name="ArtworkPlaceholder" IsHitTestVisible="False">
@@ -1025,20 +1079,20 @@
                                         RenderOptions.BitmapScalingMode="HighQuality" />
 
                                     <Border x:Name="ArtworkHoverOverlay" Background="{DynamicResource CardArtworkHoverVeil}" Opacity="0" IsHitTestVisible="False">
-                                        <Border
-                                            Width="48"
-                                            Height="48"
-                                            CornerRadius="24"
+                                        <Border x:Name="PortraitArtworkHoverDisc"
+                                            Width="26"
+                                            Height="26"
+                                            CornerRadius="13"
                                             Background="{DynamicResource CardArtworkHoverDisc}"
-                                            BorderBrush="#52FFFFFF"
-                                            BorderThickness="0.9"
+                                            BorderBrush="#3CFFFFFF"
+                                            BorderThickness="0.75"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center">
                                             <components:HiFiTransportIcon
                                                 x:Name="ArtworkHoverPlayIcon"
                                                 Glyph="Playback"
-                                                Width="17"
-                                                Height="17"
+                                                Width="11"
+                                                Height="11"
                                                 Foreground="#FFFFFF"
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center" />
@@ -1077,7 +1131,7 @@
                                     </Button>
 
                                     <Border
-                                        CornerRadius="16"
+                                        x:Name="PortraitCoverRim" CornerRadius="16"
                                         BorderThickness="0.85"
                                         BorderBrush="{DynamicResource CardCoverRimBrush}"
                                         IsHitTestVisible="False" />
@@ -1086,7 +1140,7 @@
                         </Grid>
 
                         <!-- 3. Editorial Track Header + Real Favorite Heart -->
-                        <Grid x:Name="TrackHeaderGrid" Margin="24,11,20,2">
+                        <Grid x:Name="TrackHeaderGrid" Grid.Row="1" Grid.ColumnSpan="2" Margin="24,11,20,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1095,27 +1149,28 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <Canvas x:Name="TitleViewport" Height="25" HorizontalAlignment="Stretch" ClipToBounds="True">
                                     <TextBlock
-                                        x:Name="TitleText"
+                                        x:Name="TitleText" Style="{StaticResource HiFiTrackTitleText}"
                                         Width="{Binding ActualWidth, ElementName=TitleViewport}"
-                                        components:HoverTitleMarquee.Enabled="True"
+                                        components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True"
                                         Text="{DynamicResource Loc.Panel.FullPanel.NoMedia}"
                                         FontSize="16.5"
-                                        FontWeight="SemiBold"
                                         Foreground="{DynamicResource HiFiDockInkStrongBrush}"
                                         TextWrapping="NoWrap"
                                         TextTrimming="CharacterEllipsis"
                                         MaxHeight="25"
                                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                                 </Canvas>
-                                <TextBlock
-                                    x:Name="ArtistText"
-                                    Margin="0,1.5,0,0"
+                                <Canvas x:Name="ArtistTextViewport" Height="19" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,1.5,0,0">
+                                    <TextBlock 
+                                    x:Name="ArtistText" Style="{StaticResource HiFiTrackArtistText}"
+                                    
                                     Height="19"
                                     FontSize="12.5"
                                     Opacity="0.72"
                                     Foreground="{DynamicResource HiFiDockInkBrush}"
                                     TextTrimming="CharacterEllipsis"
-                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Width="{Binding ActualWidth, ElementName=ArtistTextViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
                             </StackPanel>
 
                             <ui:Button
@@ -1141,123 +1196,140 @@
                             </ui:Button>
                         </Grid>
 
-                        <!-- 4. Bilingual 3-Line 3D-Fade Synced Lyric Stage (height 88 DIP, smoothly collapsible) -->
+                        </Grid>
+
+                        <!-- Lyrics take the remaining space; the controls remain anchored. -->
                         <Grid
-                            x:Name="LyricsStageHost"
-                            Height="88"
-                            Margin="18,2,18,0"
+                            x:Name="LyricsStageHost" Grid.Row="2"
+                            Margin="24,6,24,8"
                             ClipToBounds="True">
                             <Grid x:Name="PortraitMelodyHost" IsHitTestVisible="False" />
                             <Grid x:Name="LyricsFadeHost" VerticalAlignment="Stretch" ClipToBounds="True">
-                                <Grid.OpacityMask>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#00FFFFFF" Offset="0.00" />
-                                        <GradientStop Color="#D6FFFFFF" Offset="0.14" />
-                                        <GradientStop Color="#FFFFFFFF" Offset="0.30" />
-                                        <GradientStop Color="#FFFFFFFF" Offset="0.70" />
-                                        <GradientStop Color="#D6FFFFFF" Offset="0.86" />
-                                        <GradientStop Color="#00FFFFFF" Offset="1.00" />
-                                    </LinearGradientBrush>
-                                </Grid.OpacityMask>
 
                                 <StackPanel
                                     x:Name="LyricLinesStack"
-                                    VerticalAlignment="Center"
+                                    Margin="0,10,0,0"
+                                    VerticalAlignment="Top"
                                     HorizontalAlignment="Stretch"
                                     ClipToBounds="False"
-                                    TextOptions.TextHintingMode="Animated">
+                                    TextOptions.TextHintingMode="Fixed">
                                     <StackPanel.RenderTransform>
                                         <TranslateTransform x:Name="LyricGlideShift" />
                                     </StackPanel.RenderTransform>
 
                                     <Button
-                                        x:Name="PrevLyricButton"
-                                        Height="18"
+                                        x:Name="PrevLyricButton" Padding="0" HorizontalContentAlignment="Stretch"
                                         Style="{StaticResource CardContextLyricButton}"
                                         Visibility="Hidden"
                                         Click="PrevLyricButton_Click">
-                                        <TextBlock
-                                            x:Name="PrevLyricText"
-                                            FontSize="12"
-                                            FontWeight="Medium"
+                                        <Grid ClipToBounds="False"><TextBlock
+                                            x:Name="PrevLyricText" MaxHeight="42"
+                                            FontSize="16"
+                                            FontWeight="SemiBold"
                                             Opacity="0.86"
                                             Foreground="{DynamicResource HiFiContextLyricBrush}"
-                                            TextAlignment="Center"
-                                            TextWrapping="NoWrap"
+                                            TextAlignment="Left"
+                                            TextWrapping="Wrap"
                                             TextTrimming="CharacterEllipsis"
-                                            RenderTransformOrigin="0.5,0.5">
+                                            RenderTransformOrigin="0,0.5">
                                             <TextBlock.RenderTransform>
-                                                <ScaleTransform x:Name="PortraitPrevDrumScale" ScaleX="0.96" ScaleY="0.88" />
+                                                <ScaleTransform x:Name="PortraitPrevDrumScale" ScaleX="1" ScaleY="1" />
                                             </TextBlock.RenderTransform>
-                                        </TextBlock>
+                                        </TextBlock><components:EditorialTextOutlineOverlay Source="{Binding ElementName=PrevLyricText}" Ink="{Binding Foreground, ElementName=PrevLyricText}" Visibility="{Binding Visibility, ElementName=PrevLyricText}" Opacity="{Binding Opacity, ElementName=PrevLyricText}" Margin="{Binding Margin, ElementName=PrevLyricText}" RenderTransform="{Binding RenderTransform, ElementName=PrevLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=PrevLyricText}" /></Grid>
                                     </Button>
 
-                                    <StackPanel x:Name="CurrentLyricRow" Margin="0,2.5,0,2.5" ClipToBounds="False" RenderTransformOrigin="0.5,0.5">
+                                    <StackPanel x:Name="CurrentLyricRow" Margin="0,14,0,14" ClipToBounds="False" RenderTransformOrigin="0.5,0.5" Background="Transparent" MouseLeftButtonUp="ActiveLyric_MouseLeftButtonUp" Cursor="Hand">
                                         <StackPanel.RenderTransform>
                                             <TransformGroup>
                                                 <ScaleTransform x:Name="CurrentLyricScale" ScaleX="1" ScaleY="1" />
                                                 <TranslateTransform x:Name="CurrentLyricShift" />
                                             </TransformGroup>
                                         </StackPanel.RenderTransform>
-                                        <TextBlock
-                                            x:Name="CurrentLyricText"
-                                            Height="22"
+                                        <Grid ClipToBounds="False">
+                                            <components:KineticLyricPresenter x:Name="PortraitKineticLyric" NativeWordSweep="True" Visibility="Collapsed" WrapLongLyrics="True" EditorialWeight="True" IsHitTestVisible="False" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="CurrentLyricText"
+                                            MinHeight="22"
                                             FontSize="15"
-                                            FontWeight="SemiBold"
+                                            FontWeight="Bold"
                                             Opacity="1.0"
                                             Foreground="{DynamicResource CardCurrentLyricBrush}"
-                                            TextAlignment="Center"
+                                            TextAlignment="Left"
                                             VerticalAlignment="Center"
-                                            TextWrapping="NoWrap"
-                                            TextTrimming="CharacterEllipsis"
-                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                        <TextBlock
+                                            TextWrapping="Wrap"
+                                            TextTrimming="None"
+                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=CurrentLyricText}" Ink="{Binding Foreground, ElementName=CurrentLyricText}" Visibility="{Binding Visibility, ElementName=CurrentLyricText}" Opacity="{Binding Opacity, ElementName=CurrentLyricText}" Margin="{Binding Margin, ElementName=CurrentLyricText}" RenderTransform="{Binding RenderTransform, ElementName=CurrentLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=CurrentLyricText}" /></Grid>
+                                        <Grid ClipToBounds="False"><TextBlock
                                             x:Name="CurrentSubLyricText"
-                                            Height="16"
                                             Margin="0,1.5,0,0"
                                             FontSize="11"
-                                            FontWeight="Normal"
+                                            FontWeight="Medium"
                                             Opacity="{DynamicResource CardPortraitSubOpacity}"
                                             Foreground="{DynamicResource CardSecondaryLyricBrush}"
-                                            TextAlignment="Center"
-                                            TextWrapping="NoWrap"
-                                            TextTrimming="CharacterEllipsis"
+                                            TextAlignment="Left"
+                                            TextWrapping="Wrap"
+                                            TextTrimming="None"
                                             Visibility="Collapsed">
                                             <TextBlock.RenderTransform>
                                                 <TranslateTransform x:Name="CurrentSubLyricShift" />
                                             </TextBlock.RenderTransform>
-                                        </TextBlock>
+                                        </TextBlock><components:EditorialTextOutlineOverlay Source="{Binding ElementName=CurrentSubLyricText}" Ink="{Binding Foreground, ElementName=CurrentSubLyricText}" Visibility="{Binding Visibility, ElementName=CurrentSubLyricText}" Opacity="{Binding Opacity, ElementName=CurrentSubLyricText}" Margin="{Binding Margin, ElementName=CurrentSubLyricText}" RenderTransform="{Binding RenderTransform, ElementName=CurrentSubLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=CurrentSubLyricText}" /></Grid>
                                     </StackPanel>
 
                                     <Button
-                                        x:Name="NextLyricButton"
-                                        Height="18"
+                                        x:Name="NextLyricButton" Padding="0" HorizontalContentAlignment="Stretch"
                                         Style="{StaticResource CardContextLyricButton}"
                                         Visibility="Hidden"
                                         Click="NextLyricButton_Click">
-                                        <TextBlock
-                                            x:Name="NextLyricText"
-                                            FontSize="12"
-                                            FontWeight="Medium"
+                                        <StackPanel HorizontalAlignment="Stretch"><Grid ClipToBounds="False"><TextBlock
+                                            x:Name="NextLyricText" MaxHeight="42"
+                                            FontSize="16"
+                                            FontWeight="SemiBold"
                                             Opacity="0.86"
                                             Foreground="{DynamicResource HiFiContextLyricBrush}"
-                                            TextAlignment="Center"
-                                            TextWrapping="NoWrap"
+                                            TextAlignment="Left"
+                                            TextWrapping="Wrap"
                                             TextTrimming="CharacterEllipsis"
-                                            RenderTransformOrigin="0.5,0.5">
+                                            RenderTransformOrigin="0,0.5">
                                             <TextBlock.RenderTransform>
-                                                <ScaleTransform x:Name="PortraitNextDrumScale" ScaleX="0.96" ScaleY="0.88" />
+                                                <ScaleTransform x:Name="PortraitNextDrumScale" ScaleX="1" ScaleY="1" />
                                             </TextBlock.RenderTransform>
-                                        </TextBlock>
+                                        </TextBlock><components:EditorialTextOutlineOverlay Source="{Binding ElementName=NextLyricText}" Ink="{Binding Foreground, ElementName=NextLyricText}" Visibility="{Binding Visibility, ElementName=NextLyricText}" Opacity="{Binding Opacity, ElementName=NextLyricText}" Margin="{Binding Margin, ElementName=NextLyricText}" RenderTransform="{Binding RenderTransform, ElementName=NextLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=NextLyricText}" /></Grid>
+                                    <TextBlock x:Name="PortraitNextSubText" Margin="0,3,0,0" FontSize="11.5" MaxHeight="28"
+    Foreground="{DynamicResource CardSecondaryLyricBrush}" Opacity="0.62" TextWrapping="Wrap"
+    TextOptions.TextHintingMode="Fixed" Visibility="Collapsed" />
+</StackPanel></Button>
+                                    <Button x:Name="PortraitFollowingLyricButton" Margin="0,14,0,0" Padding="0" HorizontalContentAlignment="Stretch" Style="{StaticResource CardContextLyricButton}" Click="PortraitFollowingLyricButton_Click" Visibility="Collapsed">
+                                    <TextBlock x:Name="PortraitFollowingLyricText" FontSize="16"
+                                        MaxHeight="43" FontWeight="SemiBold" Opacity="0.74"
+                                        TextWrapping="Wrap" Foreground="{DynamicResource HiFiContextLyricBrush}"
+                                        TextOptions.TextHintingMode="Fixed" Visibility="Collapsed"/>
+                                    </Button>
+                                    <Button x:Name="PortraitLookAhead1Button" Margin="0,11,0,0" Padding="0" HorizontalContentAlignment="Stretch"
+                                            Style="{StaticResource CardContextLyricButton}" Click="PortraitFollowingLyricButton_Click" Visibility="Collapsed">
+                                        <TextBlock x:Name="PortraitLookAhead1Text" FontSize="16" MaxHeight="43" FontWeight="SemiBold"
+                                                   Opacity="0.68" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource HiFiContextLyricBrush}" TextOptions.TextHintingMode="Fixed" />
+                                    </Button>
+                                    <Button x:Name="PortraitLookAhead2Button" Margin="0,11,0,0" Padding="0" HorizontalContentAlignment="Stretch"
+                                            Style="{StaticResource CardContextLyricButton}" Click="PortraitFollowingLyricButton_Click" Visibility="Collapsed">
+                                        <TextBlock x:Name="PortraitLookAhead2Text" FontSize="16" MaxHeight="43" FontWeight="SemiBold"
+                                                   Opacity="0.62" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource HiFiContextLyricBrush}" TextOptions.TextHintingMode="Fixed" />
+                                    </Button>
+                                    <Button x:Name="PortraitLookAhead3Button" Margin="0,11,0,0" Padding="0" HorizontalContentAlignment="Stretch"
+                                            Style="{StaticResource CardContextLyricButton}" Click="PortraitFollowingLyricButton_Click" Visibility="Collapsed">
+                                        <TextBlock x:Name="PortraitLookAhead3Text" FontSize="16" MaxHeight="43" FontWeight="SemiBold"
+                                                   Opacity="0.56" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource HiFiContextLyricBrush}" TextOptions.TextHintingMode="Fixed" />
                                     </Button>
                                 </StackPanel>
                             </Grid>
                         </Grid>
 
                         <!-- 5. Interactive Luminous Progress Slit + Tabular Timestamps -->
-                        <StackPanel x:Name="ProgressSection" Margin="24,2,24,2">
+                        <StackPanel x:Name="ProgressSection" Grid.Row="3" Margin="24,2,24,2">
                             <Slider
-                                x:Name="ProgressSlider"
+                                x:Name="ProgressSlider" components:GlassSliderMotion.NativeScrubFeedback="True"
                                 Minimum="0"
                                 Maximum="1"
                                 SmallChange="0.02"
@@ -1301,7 +1373,7 @@
                         </StackPanel>
 
                         <!-- 6. App-Grade Transport Deck -->
-                        <Grid x:Name="TransportDeck" Margin="16,2,16,12" Height="44" ClipToBounds="False">
+                        <Grid x:Name="TransportDeck" Grid.Row="4" Margin="16,2,16,12" Height="44" ClipToBounds="False">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="False">
                                 <ui:Button
                                     x:Name="RepeatButton"
@@ -1346,7 +1418,7 @@
                                     x:Name="PlayButton"
                                     Width="42"
                                     Height="42"
-                                    Style="{StaticResource HiFiPlayOrbButton}"
+                                    Style="{StaticResource HiFiColorFieldButton}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     ToolTip="{DynamicResource Loc.Common.PlayPause}"
@@ -1357,7 +1429,7 @@
                                         Glyph="Playback"
                                         Width="17"
                                         Height="17"
-                                        Foreground="{DynamicResource HiFiPlayOrbInkBrush}" />
+                                        Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
 
                                 <ui:Button
@@ -1390,7 +1462,7 @@
                                     Unchecked="LyricsToggleButton_Changed" />
                             </StackPanel>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
 
                     <!-- =========================================================================
                          STYLE 3: MINIMAL FLOATING LYRIC BAR STAGE (540 x 76)
@@ -1399,26 +1471,33 @@
                          ========================================================================= -->
                     <Grid x:Name="MinimalLyricBarStage" Panel.ZIndex="1" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="BarArtworkColumn" Width="72" />
+                            <ColumnDefinition x:Name="BarArtworkColumn" Width="98" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left 54 x 54 Rounded Cover -->
-                        <Border x:Name="BarArtworkBorder" Grid.Column="0" Width="54" Height="54" Margin="11,0,7,0" CornerRadius="12"
-                                VerticalAlignment="Center" ClipToBounds="True">
+                        <!-- Full-bleed sleeve with a soft fade into the same album field as Widescreen. -->
+                        <Border x:Name="BarArtworkBorder" Grid.Column="0" VerticalAlignment="Stretch" ClipToBounds="True">
                             <Grid ClipToBounds="True">
-                                <Grid.Clip>
-                                    <RectangleGeometry Rect="0,0,54,54" RadiusX="12" RadiusY="12" />
-                                </Grid.Clip>
                                 <Border x:Name="BarArtworkPlaceholder" Width="48" Height="48" CornerRadius="24"
                                         BorderThickness="1" IsHitTestVisible="False">
                                     <components:VinylPlaceholder x:Name="BarStandbySleeve" />
                                 </Border>
-                                <Image x:Name="BarArtworkImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <Border x:Name="BarArtworkHoverOverlay" Width="28" Height="28" CornerRadius="14"
+                                <Image x:Name="BarArtworkImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Image.OpacityMask>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                            <GradientStop Color="#FFFFFFFF" Offset="0.60" />
+                                            <GradientStop Color="#D9FFFFFF" Offset="0.72" />
+                                            <GradientStop Color="#75FFFFFF" Offset="0.83" />
+                                            <GradientStop Color="#19FFFFFF" Offset="0.94" />
+                                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Image.OpacityMask>
+                                </Image>
+                                <Border x:Name="BarArtworkHoverOverlay" Width="18" Height="18" CornerRadius="9"
                                         Background="#EE101010" Opacity="0" IsHitTestVisible="False">
-                                    <components:HiFiTransportIcon x:Name="BarArtworkHoverIcon" Glyph="Playback" Width="14" Height="14"
+                                    <components:HiFiTransportIcon x:Name="BarArtworkHoverIcon" Glyph="Playback" Width="9" Height="9"
                                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <Button x:Name="BarArtworkPlaybackButton" FocusVisualStyle="{StaticResource HiFiCoverFocusVisual}" Background="Transparent" BorderThickness="0" Padding="0"
@@ -1438,20 +1517,18 @@
                                         </ControlTemplate>
                                     </Button.Template>
                                 </Button>
-                                <Border CornerRadius="12" BorderThickness="0.75" BorderBrush="{DynamicResource CardCoverRimBrush}"
-                                        Visibility="{Binding Visibility, ElementName=BarArtworkImage}" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
 
                         <!-- Center 2-Line Lyric Focus (Active + Bilingual Translation / Next Preview) -->
                         <StackPanel x:Name="BarLyricTextStack" Grid.Column="1" VerticalAlignment="Center" Margin="4,0,10,2">
-                            <TextBlock x:Name="BarPrimaryText" FontSize="15" FontWeight="SemiBold"
+                            <Canvas x:Name="BarPrimaryLyricViewport" ClipToBounds="True" SizeChanged="StripeLyricViewport_SizeChanged" Height="{Binding ActualHeight, ElementName=BarPrimaryText}"><TextBlock x:Name="BarPrimaryText" Width="{Binding ActualWidth, ElementName=BarPrimaryLyricViewport}" FontSize="15" FontWeight="SemiBold"
                                        Foreground="{DynamicResource CardCurrentLyricBrush}"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                            <TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="BarSecondaryText" Margin="0,2,0,0" FontSize="11.5" Opacity="{DynamicResource CardBarSubOpacity}"
-                                       Foreground="{DynamicResource CardSecondaryLyricBrush}"
-                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" /><components:EditorialTextOutlineOverlay Width="{Binding ActualWidth, ElementName=BarPrimaryText}" Height="{Binding ActualHeight, ElementName=BarPrimaryText}" Source="{Binding ElementName=BarPrimaryText}" Ink="{Binding Foreground, ElementName=BarPrimaryText}" Visibility="{Binding Visibility, ElementName=BarPrimaryText}" Opacity="{Binding Opacity, ElementName=BarPrimaryText}" Margin="{Binding Margin, ElementName=BarPrimaryText}" RenderTransform="{Binding RenderTransform, ElementName=BarPrimaryText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=BarPrimaryText}" /></Canvas>
+                            <Canvas x:Name="BarSecondaryLyricViewport" ClipToBounds="True" SizeChanged="StripeLyricViewport_SizeChanged" Height="{Binding ActualHeight, ElementName=BarSecondaryText}" Margin="0,2,0,0" Visibility="{Binding Visibility, ElementName=BarSecondaryText}"><TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="BarSecondaryText" Width="{Binding ActualWidth, ElementName=BarSecondaryLyricViewport}" FontSize="13" FontWeight="Medium" Opacity="{DynamicResource CardWideSubOpacity}"
+                                       Foreground="{DynamicResource CardWideSecondaryInk}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /><components:EditorialTextOutlineOverlay Width="{Binding ActualWidth, ElementName=BarSecondaryText}" Height="{Binding ActualHeight, ElementName=BarSecondaryText}" Source="{Binding ElementName=BarSecondaryText}" Ink="{Binding Foreground, ElementName=BarSecondaryText}" Visibility="{Binding Visibility, ElementName=BarSecondaryText}" Opacity="{Binding Opacity, ElementName=BarSecondaryText}" Margin="{Binding Margin, ElementName=BarSecondaryText}" RenderTransform="{Binding RenderTransform, ElementName=BarSecondaryText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=BarSecondaryText}" /></Canvas>
                         </StackPanel>
 
                         <!-- Right Compact Transport + Whisper Utility Actions -->
@@ -1460,9 +1537,9 @@
                                        ToolTip="{DynamicResource Loc.Common.PreviousTrack}" Click="PreviousButton_Click">
                                 <components:HiFiTransportIcon Glyph="Previous" Width="12.5" Height="12.5" Opacity="0.90" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                             </ui:Button>
-                            <ui:Button x:Name="BarPlayButton" Width="32" Height="32" Margin="4,0,4,0" Style="{StaticResource HiFiPlayOrbButton}"
+                            <ui:Button x:Name="BarPlayButton" Width="32" Height="32" Margin="4,0,4,0" Style="{StaticResource HiFiColorFieldButton}"
                                        ToolTip="{DynamicResource Loc.Common.PlayPause}" Click="PlayButton_Click">
-                                <components:HiFiTransportIcon x:Name="BarPlayPauseIcon" Glyph="Playback" Width="13.5" Height="13.5" Foreground="{DynamicResource HiFiPlayOrbInkBrush}" />
+                                <components:HiFiTransportIcon x:Name="BarPlayPauseIcon" Glyph="Playback" Width="21" Height="21" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                             </ui:Button>
                             <ui:Button x:Name="BarNextButton" Width="26" Height="26" Style="{StaticResource HiFiColorFieldButton}"
                                        ToolTip="{DynamicResource Loc.Common.NextTrack}" Click="NextButton_Click">
@@ -1473,33 +1550,38 @@
                                 <components:HiFiTransportIcon x:Name="BarFavoriteIcon" Glyph="Heart" Width="13" Height="13" Foreground="{DynamicResource HiFiDockInkBrush}" />
                             </ui:Button>
 
-                            <Border Width="1" Height="14" Margin="6,0,6,0" Background="{DynamicResource HiFiDockInkBrush}" Opacity="0.20" />
+                            <Border Width="9" IsHitTestVisible="False" />
 
                             <StackPanel x:Name="BarUtilityActionsHost" IsKeyboardFocusWithinChanged="UtilityFocus_Changed" Orientation="Horizontal" Opacity="0.48">
                                 <ui:Button x:Name="BarStyleButton" Width="24" Height="24" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            ToolTip="{DynamicResource Loc.DesktopCard.Style.ButtonTooltip}" Click="StyleButton_Click">
-                                    <ui:SymbolIcon Symbol="Grid24" FontSize="12" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                    <components:ApplePlayerIcon Symbol="Grid24" FontSize="12" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                                 <ui:Button x:Name="BarPinButton" Width="24" Height="24" Margin="1,0,1,0" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            ToolTip="{DynamicResource Loc.DesktopCard.Unpin}" Click="PinButton_Click">
                                     <Grid Width="20" Height="20">
-                                        <ui:SymbolIcon x:Name="BarPinIcon" Symbol="Pin20" Filled="True" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        <components:ApplePlayerIcon x:Name="BarPinIcon" Symbol="Pin20" Filled="True" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                     </Grid>
+                                </ui:Button>
+                                <ui:Button x:Name="BarFullscreenButton" Width="24" Height="24" Margin="0,0,2,0" Style="{StaticResource HiFiColorFieldButton}"
+                                           AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                                           ToolTip="{DynamicResource Loc.Panel.Utility.FullScreenPlayer}" Click="FocusModeButton_Click">
+                                    <components:ApplePlayerIcon Symbol="FullScreenMaximize20" FontSize="12" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                                 <ui:Button x:Name="BarCloseButton" Width="24" Height="24" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            ToolTip="{DynamicResource Loc.Common.Close}" Click="CloseButton_Click">
-                                    <ui:SymbolIcon Symbol="Dismiss16" FontSize="11" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                    <components:ApplePlayerIcon Symbol="Dismiss16" FontSize="11" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                 </ui:Button>
                             </StackPanel>
                         </StackPanel>
 
                         <!-- Bottom Edge Hairline Luminous Progress (Interactive click-to-seek; kept clear of bottom resize grip) -->
-                        <Grid x:Name="BarProgressHitHost" Grid.ColumnSpan="3" Height="6" VerticalAlignment="Bottom"
-                              Margin="18,0,18,4.5" Background="Transparent"
+                        <Grid x:Name="BarProgressHitHost" Grid.Column="1" Grid.ColumnSpan="2" Height="6" VerticalAlignment="Bottom"
+                              Margin="4,0,18,4.5" Background="Transparent"
                               MouseLeftButtonDown="HairlineProgress_MouseLeftButtonDown"
                               MouseMove="HairlineProgress_MouseMove"
                               MouseLeftButtonUp="HairlineProgress_MouseLeftButtonUp"
@@ -1562,7 +1644,7 @@
                                            Click="PreviousButton_Click">
                                     <components:HiFiTransportIcon Glyph="Previous" Width="16" Height="16" Foreground="#FFFFFFFF" />
                                 </ui:Button>
-                                <ui:Button x:Name="SquarePlayButton" Margin="14,0,14,0" Style="{StaticResource SquarePlayCircleButton}"
+                                <ui:Button x:Name="SquarePlayButton" Margin="14,0,14,0" Style="{StaticResource SquareFramelessTransportButton}"
                                            ToolTip="{DynamicResource Loc.Common.PlayPause}"
                                            AutomationProperties.Name="{DynamicResource Loc.Common.PlayPause}"
                                            Click="PlayButton_Click">
@@ -1592,24 +1674,24 @@
                                 <ui:Button x:Name="SquareStyleButton" Width="24" Height="24" Margin="0,0,1.5,0" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Foreground="{DynamicResource CardJacketLabelInk}" ToolTip="{DynamicResource Loc.DesktopCard.Style.ButtonTooltip}" Click="StyleButton_Click">
-                                    <ui:SymbolIcon Symbol="Grid24" FontSize="12" Foreground="{DynamicResource CardJacketLabelInk}" />
+                                    <components:ApplePlayerIcon Symbol="Grid24" FontSize="12" Foreground="{DynamicResource CardJacketLabelInk}" />
                                 </ui:Button>
                                 <ui:Button x:Name="SquarePinButton" Width="24" Height="24" Margin="0,0,1.5,0" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Foreground="{DynamicResource CardJacketLabelInk}" ToolTip="{DynamicResource Loc.DesktopCard.Unpin}" Click="PinButton_Click">
                                     <Grid Width="20" Height="20">
-                                        <ui:SymbolIcon x:Name="SquarePinIcon" Symbol="Pin20" Filled="True" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFFFFF" />
+                                        <components:ApplePlayerIcon x:Name="SquarePinIcon" Symbol="Pin20" Filled="True" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFFFFF" />
                                     </Grid>
                                 </ui:Button>
                                 <ui:Button x:Name="SquareFocusButton" Width="24" Height="24" Margin="0,0,1.5,0" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
-                                           Foreground="{DynamicResource CardJacketLabelInk}" ToolTip="{DynamicResource Loc.Panel.Utility.FocusLyrics}" Click="FocusModeButton_Click">
-                                    <ui:SymbolIcon Symbol="FullScreenMaximize20" FontSize="12" Foreground="{DynamicResource CardJacketLabelInk}" />
+                                           Foreground="{DynamicResource CardJacketLabelInk}" ToolTip="{DynamicResource Loc.Panel.Utility.FullScreenPlayer}" Click="FocusModeButton_Click">
+                                    <components:ApplePlayerIcon Symbol="FullScreenMaximize20" FontSize="12" Foreground="{DynamicResource CardJacketLabelInk}" />
                                 </ui:Button>
                                 <ui:Button x:Name="SquareCloseButton" Width="24" Height="24" Style="{StaticResource HiFiColorFieldButton}"
                                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                            Foreground="{DynamicResource CardJacketLabelInk}" ToolTip="{DynamicResource Loc.Common.Close}" Click="CloseButton_Click">
-                                    <ui:SymbolIcon Symbol="Dismiss16" FontSize="11" Foreground="{DynamicResource CardJacketLabelInk}" />
+                                    <components:ApplePlayerIcon Symbol="Dismiss16" FontSize="11" Foreground="{DynamicResource CardJacketLabelInk}" />
                                 </ui:Button>
                             </StackPanel>
                         </Grid>
@@ -1622,10 +1704,12 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="SquareTitleText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource CardJacketTitleInk}"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="SquareArtistText" Margin="0,1.5,0,0" FontSize="11.5" Foreground="{DynamicResource CardSquareArtistInk}" Opacity="0.86"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <Canvas x:Name="SquareTitleTextViewport" Height="22" HorizontalAlignment="Stretch" ClipToBounds="True"><TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="SquareTitleText" Style="{StaticResource HiFiTrackTitleText}" Width="{Binding ActualWidth, ElementName=SquareTitleTextViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" Foreground="{DynamicResource CardJacketTitleInk}"
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></Canvas>
+                                    <Canvas x:Name="SquareArtistTextViewport" Height="18" HorizontalAlignment="Stretch" ClipToBounds="True" Margin="0,1.5,0,0">
+                                    <TextBlock ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" x:Name="SquareArtistText" Style="{StaticResource HiFiTrackArtistText}" Foreground="{DynamicResource CardSquareArtistInk}" Opacity="0.86"
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Width="{Binding ActualWidth, ElementName=SquareArtistTextViewport}" components:HoverTitleMarquee.Enabled="True" components:HoverTitleMarquee.AutoScroll="True" />
+                                </Canvas>
                                 </StackPanel>
                                 <ui:Button x:Name="SquareFavoriteButton" Grid.Column="1" Width="28" Height="28" Margin="6,0,0,0"
                                            VerticalAlignment="Center" Style="{StaticResource HiFiColorFieldButton}"
@@ -1635,9 +1719,9 @@
                                 </ui:Button>
                             </Grid>
 
-                            <TextBlock x:Name="SquareLyricText" Margin="0,5,0,0" FontSize="11.5" FontWeight="Medium"
+                            <Grid ClipToBounds="False"><TextBlock x:Name="SquareLyricText" Margin="0,5,0,0" FontSize="11.5" FontWeight="Medium"
                                        Foreground="{DynamicResource CardSquareLyricInk}" Opacity="0.90"
-                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /><components:EditorialTextOutlineOverlay Source="{Binding ElementName=SquareLyricText}" Ink="{Binding Foreground, ElementName=SquareLyricText}" Visibility="{Binding Visibility, ElementName=SquareLyricText}" Opacity="{Binding Opacity, ElementName=SquareLyricText}" Margin="{Binding Margin, ElementName=SquareLyricText}" RenderTransform="{Binding RenderTransform, ElementName=SquareLyricText}" RenderTransformOrigin="{Binding RenderTransformOrigin, ElementName=SquareLyricText}" /></Grid>
 
                             <Grid x:Name="SquareProgressHitHost" Height="8" Margin="0,5,0,0" Background="Transparent"
                                   MouseLeftButtonDown="HairlineProgress_MouseLeftButtonDown"
@@ -1660,7 +1744,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <components:NetEaseSeekButton x:Name="NetEaseSeekAction" Click="NetEaseSeekAction_Click"
                                                           Background="#DA141414" Foreground="White" Padding="10,5"/>
-                            <ui:SymbolIcon
+                            <components:ApplePlayerIcon
                                 x:Name="VolumeFeedbackIcon"
                                 Symbol="Speaker220"
                                 FontSize="12"
@@ -1976,7 +2060,7 @@
                    VerticalOffset="8"
                    HorizontalOffset="-272"
                    PopupAnimation="Fade">
-                <Grid Margin="10,8,10,12" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Animated">
+                <Grid Margin="10,8,10,12" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed">
                     <!-- Zero-VRAM layered popover shadow -->
                     <Border Margin="-2,5,-2,-5" CornerRadius="18" Background="#14000000" IsHitTestVisible="False" />
                     <Border Margin="0,3,0,-3" CornerRadius="17" Background="#20000000" IsHitTestVisible="False" />
@@ -2128,7 +2212,7 @@
                             </Grid>
                             <Button x:Name="PopFocusLaunchButton" Margin="0,6,0,0" Height="28" Style="{StaticResource SizePillButton}"
                                     Background="{DynamicResource CardPopoverTileBgBrush}" Foreground="{DynamicResource CardPopoverInkStrongBrush}"
-                                    Content="{DynamicResource Loc.Panel.Utility.FocusLyrics}" Click="FocusModeButton_Click" />
+                                    Content="{DynamicResource Loc.Panel.Utility.FullScreenPlayer}" Click="FocusModeButton_Click" />
 
                             <TextBlock Text="{DynamicResource Loc.DesktopCard.Style.ResizeHint}"
                                        Margin="2,8,2,0"

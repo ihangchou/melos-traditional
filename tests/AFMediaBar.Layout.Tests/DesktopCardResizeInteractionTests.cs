@@ -370,20 +370,20 @@ public sealed class DesktopCardResizeInteractionTests
     }
 
     [STATestMethod]
-    public void Bug405_CompactRimTracksCoverVisibilityInBothDirections()
+    public void StripeSleeveFadesToTheSharedFieldWithoutASeparateRim()
     {
         var doc = LoadDesktopCardXaml();
         var image = FindByName(doc, "BarArtworkImage");
-        var rim = FindByName(doc, "BarArtworkPlaybackButton").ElementsAfterSelf().Single();
-        var markup = new XElement(image.Name.Namespace + "Grid", new XAttribute(XNamespace.Xmlns + "x", XamlNs), image, rim);
+        Assert.IsFalse(FindByName(doc, "BarArtworkPlaybackButton").ElementsAfterSelf().Any());
+        var markup = new XElement(image.Name.Namespace + "Grid", new XAttribute(XNamespace.Xmlns + "x", XamlNs), image);
         var host = (Grid)XamlReader.Parse(markup.ToString());
-        foreach (var state in new[] { Visibility.Collapsed, Visibility.Visible, Visibility.Collapsed, Visibility.Visible })
-        {
-            host.Children[0].Visibility = state;
-            host.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.DataBind);
-            Assert.AreEqual(state, host.Children[1].Visibility);
-        }
+        var mask = (LinearGradientBrush)((Image)host.Children[0]).OpacityMask;
+        var stops = mask.GradientStops.OrderBy(s => s.Offset).ToArray();
+        Assert.AreEqual((byte)255, stops[0].Color.A);
+        Assert.AreEqual((byte)0, stops[^1].Color.A);
+        Assert.IsTrue(stops.Zip(stops.Skip(1)).All(p => p.First.Color.A >= p.Second.Color.A));
     }
+
 
     private static XDocument LoadDesktopCardXaml()
     {

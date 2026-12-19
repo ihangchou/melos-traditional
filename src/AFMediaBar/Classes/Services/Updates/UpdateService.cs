@@ -77,6 +77,9 @@ public sealed class UpdateService : IDisposable
     public bool IsPortable => !GetInstallInfo().IsInstalled;
 
     internal bool IsIsolated => _store.IsIsolated;
+    internal Func<bool> UpdateLockPresent { private get; init; } =
+        () => File.Exists(Path.Combine(AppContext.BaseDirectory, "disable-melos-updates"));
+    public bool BuiltInUpdatesDisabled => UpdateLockPresent();
 
     /// <summary>当前状态。/ Current state.</summary>
     public UpdateState CurrentState
@@ -103,6 +106,7 @@ public sealed class UpdateService : IDisposable
     /// </summary>
     public void Start()
     {
+        if (BuiltInUpdatesDisabled) return;
         UpdatePendingFileRecord? pending = null;
         bool reviewed = false;
         lock (_gate)
@@ -189,6 +193,7 @@ public sealed class UpdateService : IDisposable
     /// <returns>检查完成时结束的任务。/ A task that completes when the check finishes.</returns>
     public async Task CheckAsync(bool manual)
     {
+        if (BuiltInUpdatesDisabled) return;
         if (IsIsolated && !manual) return;
         var previous = CurrentState;
         if (!TryBeginOperation(previous, UpdatePhase.Checking, out var token))
@@ -298,6 +303,7 @@ public sealed class UpdateService : IDisposable
     /// </summary>
     public void StartDownload()
     {
+        if (BuiltInUpdatesDisabled) return;
         var state = CurrentState;
         if (IsIsolated || state.Phase is not (UpdatePhase.Available or UpdatePhase.Failed) ||
             state.Manifest is not { HasInstallablePackage: true } manifest ||
@@ -333,6 +339,7 @@ public sealed class UpdateService : IDisposable
     /// <summary>Start verified Setup before asking the host to close. On failure the running app can retry.</summary>
     public void RequestInstallAndExit()
     {
+        if (BuiltInUpdatesDisabled) return;
         var ready = CurrentState;
         if (!IsIsolated && ready.IsReady && !ready.IsInstallPaused && TryBeginOperation(ready, UpdatePhase.Verifying, out var token))
             _ = Task.Run(() => LaunchVerifiedInstallerAsync(ready, automatic: false, token));
@@ -346,6 +353,7 @@ public sealed class UpdateService : IDisposable
     /// <returns>是否成功启动了浏览器。/ Whether a browser was started.</returns>
     public bool OpenManualDownloadPage(bool useAccelerator)
     {
+        if (BuiltInUpdatesDisabled) return false;
         // The official download page offers both the domestic share and GitHub.
         if (!useAccelerator)
             return TryOpenUrl("https://yourkaikai.github.io/Melos/#download");
@@ -359,6 +367,7 @@ public sealed class UpdateService : IDisposable
     /// <summary>Before starting the host, try Setup once. If the user cancels Setup it remains manually retryable.</summary>
     public Task<bool> TryLaunchPendingInstallOnStartupAsync()
     {
+        if (BuiltInUpdatesDisabled) return Task.FromResult(false);
         if (IsIsolated || _preferences?.IsStartupReadPending == true || SettingsManager.Current.Update.PendingInstallNeedsReview)
             return Task.FromResult(false);
 
@@ -386,6 +395,7 @@ public sealed class UpdateService : IDisposable
 
     private async Task<bool> LaunchVerifiedInstallerAsync(UpdateState ready, bool automatic, CancellationToken token)
     {
+        if (BuiltInUpdatesDisabled) return false;
         var installation = RefreshInstallInfo();
         var blocked = UpdateInstallPlanPolicy.GetBlockedReason(installation);
         ready = ready with { InstallBlockedReason = blocked, FailureReason = null, InstallFailureKey = null };

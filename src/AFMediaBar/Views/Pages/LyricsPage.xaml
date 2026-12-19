@@ -239,6 +239,13 @@
                         </components:SettingsRow>
 
                         <components:SettingsRow
+                            Description="{DynamicResource Loc.Lyrics.Row.TraditionalTranslation.Description}"
+                            Icon="{ui:SymbolIcon Translate24}"
+                            Title="{DynamicResource Loc.Lyrics.Row.TraditionalTranslation.Title}">
+                            <ui:ToggleSwitch Style="{StaticResource AfSettingsToggleStyle}" x:Name="TraditionalTranslationToggle" AutomationProperties.Name="{DynamicResource Loc.Lyrics.Row.TraditionalTranslation.Title}" IsChecked="{Binding ViewModel.TraditionalChineseTranslations, Mode=TwoWay}"/>
+                        </components:SettingsRow>
+
+                        <components:SettingsRow
                             Description="{DynamicResource Loc.Lyrics.Row.LyricDrum.Description}"
                             Icon="{ui:SymbolIcon Sparkle24}"
                             Title="{DynamicResource Loc.Lyrics.Row.LyricDrum.Title}">

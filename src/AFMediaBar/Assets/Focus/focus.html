@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title data-i18n="pageTitle">Melos 专注歌词</title>
   <link rel="preload" as="image" href="scene-previews.webp">
-  <link rel="stylesheet" href="stage.css?v=20261214-handshake-v2-rest-styles">
+  <link rel="stylesheet" href="stage.css?v=20261219-handshake-v2-jyutping-artist-marquee">
 </head>
 <body data-polarity="dark" class="is-quiet">
   <header class="window-chrome" id="window-chrome" hidden aria-label="窗口控制" data-i18n-aria-label="window">
@@ -34,6 +34,13 @@
     <div class="stage-bg-wrap" aria-hidden="true">
       <canvas id="bg-canvas"></canvas>
     </div>
+    <aside class="desktop-player-jacket" id="desktop-player-jacket" hidden>
+      <div class="desktop-player-cover"><img id="desktop-player-cover" alt="" hidden></div>
+      <strong id="desktop-player-title"></strong><span id="desktop-player-artist"></span>
+    </aside>
+    <button class="desktop-player-exit" id="desktop-player-exit" type="button" data-i18n-title="exitKey" data-i18n-aria-label="exit" aria-label="Exit fullscreen" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
     <canvas id="lyric-canvas" aria-hidden="true"></canvas>
     <div id="verse-stack" role="group" aria-label="多句歌词" data-i18n-aria-label="verses" hidden></div>
     <div class="focus-bilingual" id="focus-bilingual" aria-hidden="true" hidden>
@@ -61,11 +68,11 @@
       </div>
       <div class="gallery-banner__actions">
         <button type="button" id="prev-stage" class="banner-step" title="上一个背景 ([)" data-i18n-title="previousSceneKey" aria-label="上一个背景" data-i18n-aria-label="previousScene">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.8 17.9 9.2 12l5.6-5.9"/></svg>
         </button>
         <span class="gallery-banner__meta" id="gallery-active-meta">28 / 28</span>
         <button type="button" id="next-stage" class="banner-step" title="下一个背景 (])" data-i18n-title="nextSceneKey" aria-label="下一个背景" data-i18n-aria-label="nextScene">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.2 6.1 5.6 5.9-5.6 5.9"/></svg>
         </button>
       </div>
     </div>
@@ -222,13 +229,13 @@
       <div class="dock__face" id="dock-playback">
         <div class="dock__group dock__transport" hidden role="group" aria-label="播放控制" data-i18n-aria-label="transport">
           <button id="prev-line" class="is-icon" title="上一句 (←)" aria-label="上一句" disabled data-i18n-title="previousKey" data-i18n-aria-label="previous">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.8 17.9 9.2 12l5.6-5.9"/></svg>
           </button>
           <button id="pause-btn" class="is-icon" title="继续播放 (Space)" aria-label="继续播放" disabled data-i18n-title="resumeKey" data-i18n-aria-label="resume">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="playback-pause" d="M9 6v12M15 6v12"/><polygon class="playback-play" points="8 5 19 12 8 19 8 5" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="playback-pause" d="M6.2 5.2Q6.2 4.1 7.3 4.1h2.4q1.1 0 1.1 1.1v13.6q0 1.1-1.1 1.1H7.3q-1.1 0-1.1-1.1z M13.2 5.2q0-1.1 1.1-1.1h2.4q1.1 0 1.1 1.1v13.6q0 1.1-1.1 1.1h-2.4q-1.1 0-1.1-1.1z" fill="currentColor" stroke="none"/><path class="playback-play" d="M7 4.7Q7 3.2 8.4 4l11.4 7q1.4 1 0 2l-11.4 7Q7 20.8 7 19.3z" fill="currentColor" stroke="none"/></svg>
           </button>
           <button id="next-line" class="is-icon" title="下一句 (→)" aria-label="下一句" disabled data-i18n-title="nextKey" data-i18n-aria-label="next">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.2 6.1 5.6 5.9-5.6 5.9"/></svg>
           </button>
           <div class="phrase-thread" aria-hidden="true"><div class="phrase-thread__fill" id="phrase-fill"></div></div>
         </div>
@@ -264,10 +271,10 @@
             </svg>
           </button>
           <button id="full" class="is-icon" title="切换全屏 (F)" aria-label="全屏" data-i18n-title="fullscreenKey" data-i18n-aria-label="fullscreen">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="full-enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="full-exit" d="M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="full-enter" d="M3.8 9.3V6a2.2 2.2 0 0 1 2.2-2.2h3.3m5.4 0H18A2.2 2.2 0 0 1 20.2 6v3.3m0 5.4V18a2.2 2.2 0 0 1-2.2 2.2h-3.3m-5.4 0H6A2.2 2.2 0 0 1 3.8 18v-3.3"/><path class="full-exit" d="M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5"/></svg>
           </button>
           <button id="close" class="is-icon" title="退出专注模式 (Esc)" aria-label="退出专注模式" data-i18n-title="exitKey" data-i18n-aria-label="exit">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.2 6.2 11.6 11.6m0-11.6L6.2 17.8"/></svg>
           </button>
         </div>
       </div>
@@ -302,6 +309,8 @@
         'semantic-fx.js',
         'kinetic-stage.js',
         'media-timeline.js',
+        'song-waveform.js',
+        'artist-marquee.js',
         'multiline.js',
         'song-scene.js',
         'viewer.js',
@@ -313,7 +322,7 @@
         new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.async = false;
-          script.src = name + '?v=20261214-handshake-v2-rest-styles';
+          script.src = name + '?v=20261219-handshake-v2-jyutping-artist-marquee';
           script.onload = resolve;
           script.onerror = () => reject(new Error('Could not load stage module: ' + name));
           document.head.append(script);

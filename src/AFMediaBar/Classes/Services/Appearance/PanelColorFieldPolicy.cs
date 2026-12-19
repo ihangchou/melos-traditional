@@ -16,6 +16,24 @@ public static partial class PanelColorFieldPolicy
 {
     private const int SampleSide = 36;
 
+    // A sleeve has one default colour field, independent of card geometry or lyric visibility.
+    internal static (ColorFieldPalette Field, Color? ArtworkInk) ResolveSharedAlbumAppearance(
+        ImageSource artwork, bool useArtworkAccent, bool highContrast = false, bool soften = false)
+    {
+        var cover = PanelArtworkPalettePolicy.Resolve(artwork);
+        var pigment = useArtworkAccent ? CapsuleGlowPolicy.ExtractArtworkProgressColors(artwork) : null;
+        var secondary = pigment?.Secondary ?? PanelLyricReadability.Blend(cover.Accent, cover.Highlight, .45);
+        var field = ResolveCardStage(artwork, cover.Accent, secondary, PlayerVisualTheme.Default, highContrast);
+        if (highContrast) return (field, null);
+        Color? ink = useArtworkAccent
+            ? field.PrintInk ?? (pigment is { IsChromatic: true } colour ? colour.Primary : null)
+            : null;
+        field = PanelLyricReadability.CalmAlbumGround(FinishAlbumSurface(field, ink));
+        return (soften ? Soften(field) : field, ink);
+    }
+
+
+
     /// <summary>完整播放器表面、环境光、歌词与控制区共用的配色。 / Colors shared by the expanded player's surface, ambient lights, lyrics, and controls.</summary>
     public readonly record struct ColorFieldPalette(
         bool IsLightSurface,

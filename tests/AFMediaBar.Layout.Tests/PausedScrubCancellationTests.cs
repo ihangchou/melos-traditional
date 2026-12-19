@@ -48,6 +48,8 @@ public sealed class PausedScrubCancellationTests
         });
         Set(window, "_seekConfirmation", new PanelSeekConfirmation());
         Set(window, "_lyricPresenter", new LyricLinePresenter());
+        // Detached test fixtures bypass production field initializers.
+        if (window is TaskbarFullPanelWindow) Set(window, "_manualLyricBrowse", new ManualLyricBrowse()); else if (window is DesktopMusicCardWindow) Set(window, "_desktopBrowse", new ManualLyricBrowse());
         Set(window, "_isSeeking", true);
         return window;
     }

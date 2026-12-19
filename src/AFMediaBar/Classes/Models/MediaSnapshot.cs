@@ -75,6 +75,8 @@ public sealed record MediaSnapshot(
     internal string? NetEaseRecordingId { get; init; }
 
     // Album/track are independent edition evidence. A title-only preview carries neither.
+    internal string? AppleAlbumTitle { get; init; }
+    internal string? AppleAlbumArtist { get; init; }
     internal string? QQAlbumTitle { get; init; }
     internal long QQTrackNumber { get; init; }
 

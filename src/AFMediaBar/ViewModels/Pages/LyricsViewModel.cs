@@ -78,6 +78,7 @@ public partial class LyricsViewModel : ObservableObject
 
     public bool LyricsEnabled { get => SettingsManager.Current.LyricsEnabled; set { SettingsManager.SetLyricsEnabled(value); RaiseAll(); } }
     public bool TwoLineLyricsEnabled { get => SettingsManager.Current.TwoLineLyricsEnabled; set { SettingsManager.SetTwoLineLyricsEnabled(value); RaiseAll(); } }
+    public bool TraditionalChineseTranslations { get => SettingsManager.Current.TraditionalChineseTranslations; set { SettingsManager.Current.TraditionalChineseTranslations = value; RaiseAll(); } }
     /// <summary>是否在任务栏横向胶囊中显示浅色下句预告。/ Whether the horizontal taskbar capsule shows the dimmed inline next-line preview.</summary>
     public bool CapsuleNextLinePreviewEnabled
     {
@@ -206,7 +207,7 @@ public partial class LyricsViewModel : ObservableObject
             RefreshSeparatorEntries();
         }
 
-        if (e.PropertyName is nameof(AppSettings.LyricsLanguageMode) or nameof(AppSettings.CapsuleNextLinePreviewEnabled)
+        if (e.PropertyName is nameof(AppSettings.TraditionalChineseTranslations) or nameof(AppSettings.LyricsLanguageMode) or nameof(AppSettings.CapsuleNextLinePreviewEnabled)
             or nameof(AppSettings.LyricsEnabled))
             OnPropertyChanged(nameof(Example));
 
@@ -221,10 +222,10 @@ public partial class LyricsViewModel : ObservableObject
             or nameof(AppSettings.TaskbarExperience))
             OnPropertyChanged(nameof(CapsulePreviewAlignment));
 
-        if (e.PropertyName is nameof(AppSettings.LyricsLanguageMode) or nameof(AppSettings.CapsuleNextLinePreviewEnabled)
+        if (e.PropertyName is nameof(AppSettings.TraditionalChineseTranslations) or nameof(AppSettings.LyricsLanguageMode) or nameof(AppSettings.CapsuleNextLinePreviewEnabled)
             or nameof(AppSettings.FullPanelPresentation))
         {
-            OnPropertyChanged(nameof(LanguageMode));
+            OnPropertyChanged(nameof(LanguageMode)); OnPropertyChanged(nameof(TraditionalChineseTranslations));
             OnPropertyChanged(nameof(CapsuleNextLinePreviewEnabled));
             OnPropertyChanged(nameof(LyricDrumEnabled));
         }
@@ -241,7 +242,7 @@ public partial class LyricsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Example));
         OnPropertyChanged(nameof(LyricsEnabled)); OnPropertyChanged(nameof(TwoLineLyricsEnabled));
-        OnPropertyChanged(nameof(CapsuleNextLinePreviewEnabled)); OnPropertyChanged(nameof(LanguageMode));
+        OnPropertyChanged(nameof(CapsuleNextLinePreviewEnabled)); OnPropertyChanged(nameof(LanguageMode)); OnPropertyChanged(nameof(TraditionalChineseTranslations));
         OnPropertyChanged(nameof(LyricDrumEnabled));
         OnPropertyChanged(nameof(TextAlignment));
         OnPropertyChanged(nameof(LyricPreviewAlignment));

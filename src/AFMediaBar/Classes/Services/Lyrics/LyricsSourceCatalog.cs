@@ -32,6 +32,7 @@ public static class LyricsSourceCatalog
 
     /// <summary>汽水音乐。/ Soda Music.</summary>
     public const string SodaMusic = "SodaMusic";
+    public const string Unison = "Unison";
 
     /// <summary>
     /// 默认优先级顺序：精确来源在前，模糊搜索在后。
@@ -44,7 +45,8 @@ public static class LyricsSourceCatalog
         NetEaseSearch,
         Kugou,
         SodaMusic,
-        Lrclib
+        Lrclib,
+        Unison
     ];
 
     /// <summary>

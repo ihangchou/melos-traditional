@@ -32,7 +32,8 @@ public static class LyricsProviderFactory
             [LyricsSourceCatalog.Lrclib] = new LrclibLyricsProvider(),
             [LyricsSourceCatalog.QQMusic] = new QQMusicLyricsProvider(),
             [LyricsSourceCatalog.Kugou] = new KugouLyricsProvider(),
-            [LyricsSourceCatalog.SodaMusic] = new SodaMusicLyricsProvider()
+            [LyricsSourceCatalog.SodaMusic] = new SodaMusicLyricsProvider(),
+            [LyricsSourceCatalog.Unison] = new UnisonLyricsProvider()
         };
 
         var ordered = new List<ILyricsProvider>(providers.Count);

@@ -10,7 +10,7 @@ internal sealed class PlaybackButtonPress
 {
     private readonly MediaSessionService _media;
     private readonly AudioMonitorService? _audio;
-    internal readonly record struct LyricTargets(double? Previous, double? Next, double? Next2 = null);
+    internal readonly record struct LyricTargets(double? Previous, double? Next, double? Next2 = null, double? Current = null);
     private readonly Func<MediaSnapshot, LyricTargets>? _lyrics;
     private readonly Func<QQMusicFavoriteState?>? _favorite;
     private readonly record struct Target(int SourceVersion, PlaybackIdentity Recording, int OutputVersion,
@@ -39,7 +39,8 @@ internal sealed class PlaybackButtonPress
             if (!SameRecording) return default;
             return new(live.Previous.HasValue ? pressed.Lyrics.Previous : null,
                 live.Next.HasValue ? pressed.Lyrics.Next : null,
-                live.Next2.HasValue ? pressed.Lyrics.Next2 : null);
+                live.Next2.HasValue ? pressed.Lyrics.Next2 : null,
+                live.Current.HasValue ? pressed.Lyrics.Current : null);
         }
     }
 

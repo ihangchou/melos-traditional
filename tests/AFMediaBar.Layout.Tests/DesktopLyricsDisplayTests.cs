@@ -32,13 +32,13 @@ public sealed class DesktopLyricsDisplayTests
         foreach (var field in CardType.GetFields(Members))
         {
             if (field.FieldType == typeof(TextBlock) || field.FieldType == typeof(Button) ||
-                field.Name is "ProgressSlider" or "BarProgressHitHost" or "BarProgressFill" or "SquareProgressHitHost" or "SquareProgressFill")
+                field.Name is "WideKineticLyric" or "ProgressSlider" or "BarProgressHitHost" or "BarProgressFill" or "SquareProgressHitHost" or "SquareProgressFill")
                 field.SetValue(_card, Activator.CreateInstance(field.FieldType));
         }
         Set("_isSeeking", true);
         Set("_activeStyle", DesktopCardStyle.PortraitVinyl);
         Set("_lyricsVisible", true);
-        Set("_lyricPresenter", new LyricLinePresenter());
+        Set("_lyricPresenter", new LyricLinePresenter()); Set("_desktopBrowse", new ManualLyricBrowse());
         var lyrics = new LyricsResult("Fake", new LyricDocument([
             new LyricLine(5, 8, "First") { Translation = "第一句" },
             new LyricLine(8, 10, ""),

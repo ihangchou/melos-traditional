@@ -1,10 +1,9 @@
 (() => {
   'use strict';
 
-  const VERSION = 'calm3';
   const { poster: posterPath, swatch } = window.focusCatalog.STAGE_MAP.sea;
-  const hd = { poster: posterPath, video: `sea/water.mp4?v=${VERSION}` };
-  const uhd = { poster: `sea/water-4k.webp?v=${VERSION}`, video: `sea/water-4k.mp4?v=${VERSION}` };
+  const hd = { poster: posterPath };
+  const uhd = { poster: "sea/water-4k.webp" };
 
   const bgWrap = document.querySelector('.stage-bg-wrap');
   const bgCanvas = document.querySelector('#bg-canvas');
@@ -257,7 +256,7 @@
     const tier = chooseTier(frame);
     syncPoster(tier);
 
-    if (frame.reduced || frame.paused || document.hidden) {
+    if (!tier.video || frame.reduced || frame.paused || document.hidden) {
       suspend();
       syncPlayingState();
     } else {

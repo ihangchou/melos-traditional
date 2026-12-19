@@ -20,4 +20,7 @@ public sealed record LyricsResult(string Source, LyricDocument Document, int Mat
 {
     /// <summary>Stable upstream identity of the matched recording or lyric entry, including its provider.</summary>
     public string? TimingKey { get; init; }
+    public LyricAttribution? Attribution { get; init; }
 }
+
+public sealed record LyricAttribution(string Contributor, Uri SourceLink, Uri ContributorLink);

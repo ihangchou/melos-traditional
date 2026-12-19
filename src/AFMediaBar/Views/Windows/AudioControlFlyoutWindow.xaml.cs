@@ -85,13 +85,7 @@ public partial class AudioControlFlyoutWindow : LayeredGlassWindow
 
     private void ApplicationVolumeSlider_OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is Slider { DataContext: ApplicationVolumeItemViewModel application })
-        {
-            application.SetApplyImmediately(false);
-            var notches = Math.Max(1, Math.Abs(e.Delta) / Mouse.MouseWheelDeltaForOneLine);
-            application.AdjustVolume((e.Delta > 0 ? 1 : -1) * notches * 2);
-            e.Handled = true;
-        }
+        e.Handled = true;
     }
 
     private void ApplicationVolumeSlider_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

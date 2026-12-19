@@ -1,0 +1,7 @@
+pykakasi==2.3.0
+Janome==0.5.0
+korean-romanizer==0.28.0
+ToJyutping==3.2.0
+jaconv==0.5.0
+Deprecated==3.0.1
+wrapt==2.5.2

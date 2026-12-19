@@ -66,6 +66,7 @@ internal static class StringsEn
         table.Add("Panel.Preferences.AllSettings", "All settings");
         table.Add("Panel.Preferences.SavedAutomatically", "Changes save automatically");
         table.Add("Panel.Utility.FocusLyrics", "Focus mode");
+        table.Add("Panel.Utility.FullScreenPlayer", "Full Screen Player");
         table.Add("Focus.Unavailable", "Focus mode could not load. Check the WebView2 runtime and app files, then reopen it.");
         table.Add("Focus.StageInitializationFailed", "The lyrics stage could not start. Close and reopen Focus mode. If it still fails, reinstall Melos from the official release.");
         table.Add("Focus.WebView2Missing", "Focus mode requires the Microsoft Edge WebView2 Runtime. Download and install the Evergreen Runtime from Microsoft, then close and reopen Focus mode.");
@@ -294,6 +295,7 @@ internal static class StringsEn
         table.Add("Appearance.CjkFont.KaiTi", "KaiTi");
         table.Add("Appearance.CjkFont.MicrosoftYaHei", "Microsoft YaHei");
         table.Add("Appearance.CjkFont.NotoSansSc", "Noto Sans SC (Built-in)");
+        table.Add("Appearance.CjkFont.NotoSansTc", "Noto Sans TC (Traditional Chinese)");
         table.Add("Appearance.CjkFont.SimHei", "SimHei");
         table.Add("Appearance.CjkFont.SimSun", "SimSun");
         table.Add("Appearance.LatinFont.Inter", "Inter (Built-in)");
@@ -869,6 +871,7 @@ internal static class StringsEn
         table.Add("Lyrics.Separators.Title", "Artist separators");
         table.Add("Lyrics.Source.Kugou", "Kugou Music");
         table.Add("Lyrics.Source.LRCLIB", "LRCLIB");
+        table.Add("Lyrics.Source.Unison", "Unison");
         table.Add("Lyrics.Source.LocalEmbedded", "Embedded lyrics");
         table.Add("Lyrics.Source.LocalSidecar", "Local LRC");
         table.Add("Lyrics.Source.LocalText", "Local text · estimated timing");
@@ -1679,6 +1682,8 @@ internal static class StringsEn
         table.Add("Panel.Preferences.HideArtworkHint", "Hide the album artwork on the expanded card for a cleaner, lyrics-first layout");
         table.Add("Panel.Preferences.CapsuleNextLine", "Next-line preview");
         table.Add("Panel.Preferences.CapsuleNextLineHint", "Preview the next lyric line in dimmed text inside the taskbar capsule; turn off to show only the current line");
+        table.Add("Lyrics.Row.TraditionalTranslation.Title", "Traditional Chinese translations");
+        table.Add("Lyrics.Row.TraditionalTranslation.Description", "Convert Chinese translated lyrics locally using contextual phrase dictionaries. Original lyrics and timing are unchanged.");
         table.Add("Lyrics.Row.LanguageMode.Title", "Lyric language");
         table.Add("Lyrics.Row.LanguageMode.Description", "Chinese first applies only to the capsule. Cards stay bilingual. Focus mode has its own translation setting.");
         table.Add("Lyrics.Row.LyricDrum.Title", "Expanded card 3D lyric drum");

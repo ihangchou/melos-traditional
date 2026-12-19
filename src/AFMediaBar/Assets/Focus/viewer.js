@@ -5,6 +5,226 @@
   const ui = window.focusText;
   const { t } = ui;
   ui.setLanguage(new URLSearchParams(location.search).get('lang'));
+  const paletteKeys = ['--mac-p1','--mac-p2','--mac-p3','--mac-a1','--mac-a2','--mac-a3','--mac-ink','--mac-sub-ink'];
+  function updateAlbumPalette(target, palette) {
+    const valid = Array.isArray(palette) && palette.length === paletteKeys.length &&
+      palette.every(colour => typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour));
+    for (const [index, key] of paletteKeys.entries()) {
+      if (valid) target.style.setProperty(key, palette[index]);
+      else target.style.removeProperty(key);
+    }
+    target.classList.toggle('has-album-field', valid);
+  }
+  // A colour field is separate from its JPEG. Routine clock updates omit it;
+  // an explicit empty field, disconnect, or a new track clears the old album.
+  function syncAlbumPalette(target, state, changed) {
+    if (changed || !state.isConnected || Object.hasOwn(state, 'sleevePalette'))
+      updateAlbumPalette(target, state.isConnected ? state.sleevePalette : null);
+  }
+  function shouldUseSceneAlbumField(mode, manualStage) {
+    return mode === 'song' || (mode === 'fixed' && !manualStage);
+  }
+
+  const desktopPlayerLayout = new URLSearchParams(location.search).get('layout') === 'desktop-player';
+  if (desktopPlayerLayout) { initMacPlayer(); return; }
+  // The desktop full-screen player has no dependence on the Focus scene canvas,
+  // its hidden demo dock, or effect presets. Keep the standard transport present.
+  function initMacPlayer() {
+    const host = window.chrome?.webview;
+    const clock = window.focusMediaTimeline;
+    const stage = document.querySelector('#stage-viewport');
+    document.body.dataset.playerLayout = 'mac-player';
+    const player = document.createElement('main');
+    player.className = 'mac-player';
+    player.innerHTML = `
+      <button type="button" class="mac-close" data-command="close" aria-label="Exit fullscreen">×</button>
+      <section class="mac-album" aria-label="Now playing">
+        <div class="mac-cover"><img alt="" hidden></div>
+        <div class="mac-credit"><strong></strong><span></span></div>
+        <input class="mac-progress" type="range" min="0" max="1" step=".1" aria-label="Playback progress">
+        <div class="mac-time"><span></span><span></span></div>
+        <div class="mac-controls">
+          <button data-command="previous" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.4 6.6a1 1 0 0 1 2 0v10.8a1 1 0 0 1-2 0zm13.4.2c.86-.55 1.95.06 1.95 1.08v8.24c0 1.02-1.09 1.63-1.95 1.08l-9-5.17a.58.58 0 0 1 0-1.02z"/></svg></button>
+          <button data-command="play" type="button" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mac-play-shape" fill="currentColor" d="M7 4.7a1.34 1.34 0 0 1 2.03-1.15l12 7.3a1.35 1.35 0 0 1 0 2.3l-12 7.3A1.34 1.34 0 0 1 7 19.3z"/><path class="mac-pause-shape" fill="currentColor" d="M6.8 4h2.6a1.4 1.4 0 0 1 1.4 1.4v13.2A1.4 1.4 0 0 1 9.4 20H6.8a1.4 1.4 0 0 1-1.4-1.4V5.4A1.4 1.4 0 0 1 6.8 4m7.8 0h2.6a1.4 1.4 0 0 1 1.4 1.4v13.2a1.4 1.4 0 0 1-1.4 1.4h-2.6a1.4 1.4 0 0 1-1.4-1.4V5.4A1.4 1.4 0 0 1 14.6 4"/></svg></button>
+          <button data-command="next" type="button" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.6 6.6a1 1 0 0 0-2 0v10.8a1 1 0 0 0 2 0zm-13.4.2c-.86-.55-1.95.06-1.95 1.08v8.24c0 1.02 1.09 1.63 1.95 1.08l9-5.17a.58.58 0 0 0 0-1.02z"/></svg></button>
+          <button data-command="language" type="button" aria-label="Toggle translation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 7.5H19a2 2 0 0 1 2 2v6.3a2 2 0 0 1-2 2h-1.6v3.1l-3.6-3.1H11a2 2 0 0 1-2-2v-1"/><path d="M4.8 3.1h8.3a2 2 0 0 1 2 2v6.1a2 2 0 0 1-2 2H9.2L4.5 17v-3.8a2 2 0 0 1-1.8-2V5.1a2 2 0 0 1 2.1-2z"/><path d="m6.1 10.5 2.8-4.6 2.8 4.6M7 9.1h3.8m2.7 3h4.9m-2.5-1v1m-1.4 1.1a5 5 0 0 0 3 2.5m-3.8 0a5.7 5.7 0 0 0 3.4-3.2"/></g></svg></button>
+        </div>
+      </section>
+      <section class="mac-lyrics" aria-label="Lyrics"><div class="mac-lyric-list"></div></section>`;
+    stage.append(player);
+    const get = s => player.querySelector(s);
+    const cover = get('img'), title = get('strong');
+    const setArtist = window.createFocusArtistMarquee(get('.mac-credit > span'));
+    const seek = get('.mac-progress'), times = player.querySelectorAll('.mac-time span');
+    const lyricsPane = get('.mac-lyrics'), list = get('.mac-lyric-list');
+    const wave = window.createFocusSongWaveform(host);
+    const play = get('[data-command="play"]'), prev = get('[data-command="previous"]'), next = get('[data-command="next"]');
+    const translate = get('[data-command="language"]');
+    get('.mac-close').setAttribute('aria-label', t('exit'));
+    seek.setAttribute('aria-label', t('progress'));
+    let state = { trackId: null, duration: 0 }, rows = [], entries = [], active = -1, preview = false, browseUntil = 0, painted = -1;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const tell = (type, data={}) => host?.postMessage({ type, trackId: state.trackId, ...data });
+    const format = v => { const n = Math.floor(Math.max(0, v || 0)); return Math.floor(n/60) + ':' + String(n%60).padStart(2,'0'); };
+    const keepBrowse = () => { browseUntil = performance.now() + 6000; };
+    let scrollGoal = null, scrollTime = 0;
+    lyricsPane.addEventListener('wheel', e => {
+      keepBrowse();
+      if (reduce.matches || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? lyricsPane.clientHeight : 1;
+      const delta = Math.max(-180, Math.min(180, e.deltaY * unit));
+      const base = scrollGoal ?? lyricsPane.scrollTop;
+      scrollGoal = Math.max(0, Math.min(lyricsPane.scrollHeight - lyricsPane.clientHeight, base + delta));
+    }, {passive:false});
+    lyricsPane.addEventListener('pointerdown', () => { scrollGoal=null; keepBrowse(); }, {passive:true});
+    lyricsPane.addEventListener('touchmove', keepBrowse, {passive:true});
+    function paintProgress(position) {
+      const filled = 100 * Math.max(0, Math.min(1, (Number(position) || 0) / (state.duration || 1)));
+      seek.style.setProperty('--played', filled.toFixed(2) + '%');
+    }
+    seek.addEventListener('input', () => {
+      preview = true;
+      times[0].textContent = format(seek.valueAsNumber);
+      paintProgress(seek.valueAsNumber);
+    });
+    seek.addEventListener('change', () => {
+      const p = seek.valueAsNumber; preview = false;
+      if (state.canSeek && Number.isFinite(p)) {
+        tell('seek', { position: p });
+        state = {...state, position: p, receivedAt: performance.now() };
+      }
+    });
+    player.addEventListener('click', e => {
+      const b = e.target.closest('[data-command]');
+      const name = b?.dataset.command;
+      if (name === 'close') tell('close');
+      if (name === 'play' && state.canPlayPause) tell('togglePlayback', {play:!state.isPlaying});
+      if (name === 'previous' && state.canSkipPrevious) tell('skipPrevious');
+      if (name === 'next' && state.canSkipNext) tell('skipNext');
+      if (name === 'language') tell('toggleBilingual');
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); tell('close'); }
+      if (e.code === 'Space' && !e.target.closest?.('input,button') && state.canPlayPause) {
+        e.preventDefault(); tell('togglePlayback', {play:!state.isPlaying});
+      }
+    });
+    function rebuild() {
+      list.replaceChildren(); entries=[]; active=-1; painted=-1;
+      lyricsPane.classList.toggle('is-waveform-only', !rows.length);
+      if (!rows.length) {
+        list.append(wave.element);
+        return;
+      }
+      const frag=document.createDocumentFragment();
+      const hasEastAsianContext=catalog.hasEastAsianSongContext(rows);
+      for (const row of rows) {
+        const line=document.createElement('button'); line.type='button'; line.className='mac-line';
+        line.disabled=!state.canSeek || state.readingLyrics;
+        const original=document.createElement('span'); original.className='mac-original';
+        const han=!hasEastAsianContext && !row.translation && catalog.isPredominantlyHan(row.text);
+        original.toggleAttribute('data-han', han);
+        if (han) original.lang='zh-Hant';
+        const words=Array.isArray(row.words) ? row.words : [];
+        const tokens=[];
+        let cursor=0;
+        for (const word of words) {
+          if (!word.text || !Number.isFinite(word.start) || !(word.end>word.start)) continue;
+          const i=row.text.indexOf(word.text,cursor);
+          if (i<0) {tokens.length=0; break;}
+          if (i>cursor) original.append(document.createTextNode(row.text.slice(cursor,i)));
+          const token=document.createElement('span'); token.className='mac-word'; token.textContent=word.text;
+          original.append(token); tokens.push({token, start:word.start, end:word.end}); cursor=i+word.text.length;
+        }
+        if (tokens.length<2) { original.textContent=row.text; tokens.length=0; }
+        else if (cursor<row.text.length) original.append(document.createTextNode(row.text.slice(cursor)));
+        line.append(original);
+        if (row.translation) {
+          const sub = document.createElement('span'); sub.className = 'mac-translation';
+          for (const part of row.translation.split('\n')) {
+            if (!part.trim()) continue;
+            const phrase = document.createElement('span'); phrase.textContent = part;
+            if (/\p{Script=Han}/u.test(part) && !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(part)) {
+              phrase.lang = 'zh-Hant'; phrase.className = 'mac-translation-zh';
+            }
+            sub.append(phrase);
+          }
+          line.append(sub);
+        }
+        line.addEventListener('click', () => { if (!state.canSeek || state.readingLyrics) return; browseUntil=0; tell('seek',{position:row.start}); });
+        frag.append(line); entries.push({line,tokens});
+      }
+      list.append(frag);
+    }
+    host?.addEventListener('message', e => {
+      const data=e.data;
+      if (wave.receive(data) || !data || data.type!=='state') return;
+      const changed=state.trackId!==data.trackId;
+      const oldSeek=state.canSeek;
+      state={...data,receivedAt:performance.now()};
+      if (changed) { rows=[]; preview=false; browseUntil=0; scrollGoal=null; cover.hidden=true; cover.removeAttribute('src'); }
+      syncAlbumPalette(player, data, changed);
+      if (Array.isArray(data.lyrics)) rows=data.lyrics.filter(l=>l && typeof l.text==='string' && l.text.trim() && Number.isFinite(l.start));
+      if (changed || Array.isArray(data.lyrics) || oldSeek!==data.canSeek) rebuild();
+      wave.setState(state.trackId, data.waveformEnabled && data.isConnected && !rows.length, data.isPlaying);
+      if (typeof data.sleeve === 'string') {
+        if (data.sleeve.startsWith('data:image/jpeg;base64,')) {
+          if (cover.getAttribute('src') !== data.sleeve) cover.src = data.sleeve;
+          cover.hidden = false;
+        } else { cover.hidden = true; cover.removeAttribute('src'); }
+      }
+      player.classList.toggle('show-translation',Boolean(data.bilingualEnabled));
+      translate.setAttribute('aria-pressed',String(Boolean(data.bilingualEnabled)));
+      title.textContent=data.title || t('now'); setArtist(data.artist);
+      seek.disabled=!data.canSeek; seek.max=String(data.duration || 1); times[1].textContent=format(data.duration);
+      play.classList.toggle('is-playing', Boolean(data.isPlaying)); play.setAttribute('aria-label',t(data.isPlaying?'pause':'play'));
+      play.disabled=!data.canPlayPause; prev.disabled=!data.canSkipPrevious; next.disabled=!data.canSkipNext;
+      if (Array.isArray(data.lyrics) && Number.isFinite(data.stateSeq)) tell('stateAck',{stateSeq:data.stateSeq});
+    });
+    function frame(now) {
+      if (scrollGoal !== null) {
+        const gap = scrollGoal - lyricsPane.scrollTop;
+        const dt = Math.min(32, Math.max(1, now - (scrollTime || now-16)));
+        if (Math.abs(gap)<1.5) { lyricsPane.scrollTop=scrollGoal; scrollGoal=null; }
+        else lyricsPane.scrollTop += Math.sign(gap) * Math.max(1, Math.abs(gap) * (1-Math.exp(-dt/64)));
+      }
+      scrollTime=now;
+      const position=clock.positionAt(state,now);
+      if(!preview) { seek.value=String(position || 0); times[0].textContent=format(position); paintProgress(position); }
+      const index=state.readingLyrics ? -1 : clock.precedingLine(rows,position);
+      if (active!==index) {
+        entries[active]?.line.removeAttribute('aria-current');
+        entries[index]?.line.setAttribute('aria-current','true');
+        active=index;
+      }
+      if(active>=0 && now>=browseUntil && painted!==active) {
+        entries[active]?.line.scrollIntoView({block:'center',behavior:reduce.matches?'instant':'smooth'});
+        painted=active;
+      } else if(now<browseUntil) { painted=-1; }
+      const entry=entries[active];
+      if(entry) for(const w of entry.tokens) {
+        const amount=Math.max(0,Math.min(1,(position-w.start)/(w.end-w.start)));
+        w.token.style.setProperty('--sung',(amount*100).toFixed(1)+'%');
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    tell('ready');
+    window.dispatchEvent(new Event('focusviewerready'));
+  }
+
+
+  const desktopCover = document.querySelector('#desktop-player-cover');
+  const desktopJacket = document.querySelector('#desktop-player-jacket');
+  const desktopExit = document.querySelector('#desktop-player-exit');
+  const desktopTitle = document.querySelector('#desktop-player-title');
+  const setDesktopArtist = window.createFocusArtistMarquee(document.querySelector('#desktop-player-artist'));
+  if (desktopPlayerLayout) {
+    document.body.dataset.playerLayout = 'desktop';
+    desktopExit.hidden = false;
+    desktopExit.addEventListener('click', () => closeFocus());
+  }
   const timeline = window.focusMediaTimeline;
   const host = window.chrome?.webview;
   const stageViewport = document.querySelector('#stage-viewport');
@@ -17,6 +237,8 @@
   const bilingualTextEl = document.querySelector('#focus-bilingual-text');
   const lyricLive = document.querySelector('#lyric');
   const emptyState = document.querySelector('#focus-empty');
+  const songWaveform = window.createFocusSongWaveform(host);
+  emptyState.append(songWaveform.element);
   const restDots = document.querySelector('#rest-dots');
   const emptyTitle = document.querySelector('#focus-title');
   const emptyDetail = document.querySelector('#focus-detail');
@@ -25,7 +247,7 @@
   const trackStrip = document.querySelector('#track-strip');
   const trackSeek = document.querySelector('#track-seek');
   const trackName = document.querySelector('#track-name');
-  const trackArtist = document.querySelector('#track-artist');
+  const setTrackArtist = window.createFocusArtistMarquee(document.querySelector('#track-artist'));
   const trackPosition = document.querySelector('#track-position');
   const trackDuration = document.querySelector('#track-duration');
   let scrub = null;
@@ -195,6 +417,10 @@
   const scenePreferenceKey = 'focus.background';
   try { savedScene = JSON.parse(localStorage.getItem(scenePreferenceKey)) || {}; } catch {}
   let sceneMode = ['song', 'rotate'].includes(savedScene.mode) ? savedScene.mode : 'fixed';
+  let manualStage = savedScene.mode === 'fixed' || Boolean(location.hash);
+  function syncSceneAlbumField() {
+    bgWrap.classList.toggle('uses-album-field', shouldUseSceneAlbumField(sceneMode, manualStage));
+  }
   let songChoice = null;
   let songTimer = 0;
   let rotateTimer = 0;
@@ -718,7 +944,7 @@
     return prepared;
   }
 
-  const CJK_OR_GENERIC_FONT_RE = /^(?:noto\s+(?:sans|serif)\s+sc|source\s+han|songti|pingfang|microsoft\s+(?:yahei|jhenghei)|simsun|simhei|kaiti|fangsong|dengxian|yu\s+gothic|malgun\s+gothic|serif|sans-serif|monospace|system-ui)$/i;
+  const CJK_OR_GENERIC_FONT_RE = /^(?:noto\s+(?:sans|serif)\s+(?:sc|tc|hk|jp|kr)|source\s+han|songti|pingfang|microsoft\s+(?:yahei|jhenghei)|simsun|simhei|kaiti|fangsong|dengxian|yu\s+gothic|malgun\s+gothic|serif|sans-serif|monospace|system-ui)$/i;
 
   function splitFontStackEntries(stack) {
     if (!stack || typeof stack !== 'string') return [];
@@ -836,9 +1062,13 @@
     const auto = fontChoice === 'auto';
     const key = auto ? activeStage.type[0] : fontChoice;
     const tone = key === 'star' ? 'sans' : key;
-    const family = (auto ? catalog.FONT_STACKS : DEFAULT_FONT_STACKS)[key];
+    const secondaryFamily = (auto ? catalog.FONT_STACKS : DEFAULT_FONT_STACKS)[key];
+    const ja = lyrics.filter(l => /[\u3041-\u30ff\uff66-\uff9f]/.test(l.text)).length;
+    const ko = lyrics.filter(l => /[\uac00-\ud7a3]/.test(l.text)).length;
+    const localized = ja > ko ? '"Yu Gothic", "Meiryo"' : ko > ja ? '"Malgun Gothic"' : "";
+    const family = localized ? composeScriptAwareFontStack(secondaryFamily, "", localized) : secondaryFamily;
     const scale = typeSizes[typeSize];
-    lyricType = { tone, family, scale, auto };
+    lyricType = { tone, family, secondaryFamily, scale, auto };
     document.documentElement.style.setProperty('--lyric-face', family);
     studioPopover.dataset.tone = tone;
     document.documentElement.style.setProperty('--lyric-scale', scale);
@@ -869,12 +1099,21 @@
     return '';
   }
 
+  let activeLyricHit = null;
+  let manualVerseIndex = -1, manualVerseTrack = null, manualVerseTimer = 0;
+  function armManualVerseReturn() {
+    clearTimeout(manualVerseTimer);
+    if (!media.readingLyrics) manualVerseTimer = setTimeout(() => { clearManualVerse(); tick(); }, 6000);
+  }
+  function clearManualVerse() {
+    manualVerseIndex = -1; manualVerseTrack = null; clearTimeout(manualVerseTimer);
+  }
   const verseToggle = document.querySelector('#verse-toggle');
   const versePreference = 'melos.focus.multiline.v1';
   let multiEnabled = true;
-  try { multiEnabled = localStorage.getItem(versePreference) !== 'off'; } catch {}
+  try { multiEnabled = desktopPlayerLayout || localStorage.getItem(versePreference) !== 'off'; } catch {}
   const verses = window.createFocusVerses(document.querySelector('#verse-stack'), (line, index) => {
-    if (!multiEnabled || previewLine || !media.canSeek || lyrics[index] !== line || isAnyPopoverOpen()) return;
+    if (!multiEnabled || media.readingLyrics || previewLine || !media.canSeek || lyrics[index] !== line || isAnyPopoverOpen()) return;
     seekLine(line);
     stageViewport.focus({ preventScroll: true });
     if (!dockEl.inert) wake();
@@ -883,11 +1122,11 @@
   function syncVerseToggle() {
     verseToggle.classList.toggle('is-active', multiEnabled);
     verseToggle.setAttribute('aria-pressed', String(multiEnabled));
-    verseToggle.hidden = Boolean(previewLine);
+    verseToggle.hidden = desktopPlayerLayout || media.readingLyrics || Boolean(previewLine);
   }
 
   function toggleVerses() {
-    if (previewLine) return;
+    if (previewLine || desktopPlayerLayout) return;
     multiEnabled = !multiEnabled;
     try { localStorage.setItem(versePreference, multiEnabled ? 'on' : 'off'); } catch {}
     syncVerseToggle();
@@ -968,7 +1207,7 @@
     const isNewLine = bilingualBox.hidden || lineKey !== lastBilingualLineKey;
 
     const script = catalog.classifyBilingualScript(rawTrans);
-    const { tone, family: fontStack } = lyricType;
+    const { tone, secondaryFamily: fontStack } = lyricType;
     const stageInk = resolveBilingualStageInk(activeStage);
     const layoutKey = `${lineKey}|${width}x${height}|${activeStage.id}|${tone}|${fontStack}|${plan.size.toFixed(1)}|${plan.rows}|${Math.round(plan.lineWidth || 0)}|${isWindowedChromeVisible() ? 1 : 0}`;
 
@@ -1131,6 +1370,7 @@
     }
 
     const position = timeline.positionAt(media, stamp);
+    if (media.readingLyrics) return lyrics.length ? {index: 0, line: lyrics[0], age: 0} : null;
     return timeline.presentationAt(lyrics, position, media.duration);
   }
 
@@ -1287,19 +1527,19 @@
 
     const position = timeline.positionAt(media, lastStamp);
     const rest = phrase?.rest;
-    const cover = timeline.showRestCover(rest, position, restStyle);
+    const browsing = manualVerseTrack === trackId && manualVerseIndex >= 0 && manualVerseIndex < lyrics.length;
+    const cover = !desktopPlayerLayout && !browsing && timeline.showRestCover(rest, position, restStyle);
     const showEmpty = cover || (!line && (!media.isConnected || !lyrics.length));
     if (showEmpty) {
-      const detail = media.isConnected
-        ? (cover ? media.artist : [media.artist, t('noLyrics')].filter(Boolean).join(' · ')) : '';
+      const detail = media.isConnected ? (media.artist || '') : '';
       if (emptyDetail.textContent !== detail) emptyDetail.textContent = detail;
     }
     if (showEmpty && emptyState.classList.contains('is-interlude') !== cover)
       emptyState.classList.toggle('is-interlude', cover);
     paintRest(restStyle === 'dots' ? rest : null, position, staticMode || forcedColors.matches);
     // A sleeve yields to one preview, then the surrounding verses return at the cue.
-    const context = multiEnabled && lyrics.length > 1 && !(rest && restStyle === 'cover');
-    const multi = !previewLine && media.isConnected && !showEmpty && (context || Boolean(phrase?.rest));
+    const context = (multiEnabled || media.readingLyrics) && lyrics.length > 1 && (browsing || !(rest && restStyle === 'cover'));
+    const multi = !previewLine && media.isConnected && !showEmpty && (context || Boolean(phrase?.rest) || (desktopPlayerLayout && lyrics.length > 0));
     if (!line || multi) couplingTelemetry = neutralCoupling;
     bgDtAcc += dt;
     const bgTargetFps = activeStage.engine === 'mist' ? 45 : 60;
@@ -1346,19 +1586,20 @@
     if (multi) {
       lyricDissolve = null;
       if (!verses.visible) hideBilingualOverlay(true);
-      verses.render(lyrics, phrase, position, width, height, bilingualEnabled, media.canSeek,
-        mode === 'letters' && !staticMode, activeStage, lyricType, staticMode, media.playbackRate, context);
+      verses.render(lyrics, browsing ? {index:manualVerseIndex} : phrase, position, desktopPlayerLayout && width >= 760 ? width * .52 : width, height, bilingualEnabled, media.canSeek && !media.readingLyrics,
+        !media.readingLyrics && !browsing && mode === 'letters' && !staticMode, activeStage, lyricType, staticMode, media.playbackRate, context);
     } else if (verses.visible) {
       verses.clear();
     }
     lyricCanvasHasInk = !multi && Boolean(line || lyricDissolve);
     let activePlan = null;
+    activeLyricHit = null;
     if (line && !multi) {
       lyricCtx.save();
       try {
         const nextTelemetry = window.focusKineticStage.draw(lyricCtx, frame, activeStage, mode, inkOverride, semanticMode);
         if (nextTelemetry) couplingTelemetry = nextTelemetry;
-        if (bilingualEnabled && !previewLine && line.translation) {
+        if (!previewLine && (media.canSeek || (bilingualEnabled && line.translation))) {
           const inkStyle = !inkOverride || inkOverride === 'auto' ? activeStage.inkStyle : inkOverride;
           activePlan = window.focusStageType.layout(lyricCtx, frame, activeStage, inkStyle, semanticMode === 'cute');
         }
@@ -1367,6 +1608,10 @@
       }
     }
     if (lyricDissolve) lyricDissolve = blendDissolve(lyricCtx, lyricDissolve, dt);
+    if (activePlan && line && media.canSeek && !previewLine) {
+      const boxes = activePlan.glyphs.map(g => g.inkBounds).filter(Boolean);
+      if (boxes.length) activeLyricHit = { line, left: Math.min(...boxes.map(b=>b.left))-12, right: Math.max(...boxes.map(b=>b.right))+12, top: Math.min(...boxes.map(b=>b.top))-12, bottom: Math.max(...boxes.map(b=>b.bottom))+12 };
+    }
     if (!multi) updateBilingualOverlay(line ? phrase : null, frame, activePlan);
 
     if (!dockEl.inert && trackStrip.hidden && !dockPlayback.inert) {
@@ -1375,6 +1620,8 @@
     }
 
     if (showEmpty !== !emptyState.hidden) emptyState.hidden = !showEmpty;
+    songWaveform.setState(media.trackId, showEmpty && media.waveformEnabled && media.isConnected &&
+      !lyrics.length && !previewLine, media.isPlaying);
     const accessible = frame.text
       ? (bilingualEnabled && !previewLine && line?.translation ? `${frame.text}\n${line.translation}` : frame.text)
       : (showEmpty ? `${emptyTitle.textContent}\n${emptyDetail.textContent}`.trim() : '');
@@ -1383,7 +1630,7 @@
       if (forcedColors.matches) lyricLive.scrollTop = 0;
     }
     const { previous, next } = timeline.adjacentLines(lyrics, position);
-    const canSeek = media.canSeek && !previewLine;
+    const canSeek = media.canSeek && !media.readingLyrics && !previewLine;
     const disablePrevious = !(canSeek && previous);
     const disableNext = !(canSeek && next);
     if (prevLineBtn.disabled !== disablePrevious) prevLineBtn.disabled = disablePrevious;
@@ -1618,6 +1865,7 @@
   }
 
   function seekLine(target) {
+    clearManualVerse();
     host?.postMessage({ type: 'seek', trackId: media.trackId, position: Math.max(0, target.start) });
   }
 
@@ -1628,7 +1876,7 @@
         if (previewPausedAge !== null) previewPausedAge = 0;
       }
       tick();
-    } else if (media.canSeek && !previewLine) {
+    } else if (media.canSeek && !media.readingLyrics && !previewLine) {
       const position = timeline.positionAt(media, performance.now());
       const { previous, next } = timeline.adjacentLines(lyrics, position);
       const target = delta < 0 ? previous : next;
@@ -1677,6 +1925,8 @@
 
   function setSceneMode(value, id = activeStage.id) {
     sceneMode = value;
+    manualStage = value === 'fixed';
+    syncSceneAlbumField();
     clearSongWait();
     songChoice = null;
     try { localStorage.setItem(scenePreferenceKey, JSON.stringify({ mode: value, stage: id })); } catch {}
@@ -1693,7 +1943,7 @@
       if (applyFocusFontFamily(state.fontFamilyCss ?? state.fontFamily, state.latinFont, state.cjkFont)) tick();
       return;
     }
-    if (state?.type !== 'state') return;
+    if (songWaveform.receive(state) || state?.type !== 'state') return;
     const languageChanged = typeof state.locale === 'string' && ui.setLanguage(state.locale);
     const isFirstHostState = !hasReceivedHostState;
     hasReceivedHostState = true;
@@ -1714,6 +1964,8 @@
       duration: Number.isFinite(state.duration) ? state.duration : 0,
       playbackRate: Number.isFinite(state.playbackRate) ? state.playbackRate : 1,
       canSeek: Boolean(isConnected && state.canSeek),
+      readingLyrics: Boolean(state.readingLyrics),
+      waveformEnabled: Boolean(state.waveformEnabled),
       canPlayPause: Boolean(isConnected && (state.canPlayPause ?? true)),
       isFullScreen: Boolean(state.isFullScreen),
       isMaximized: Boolean(state.isMaximized),
@@ -1723,12 +1975,13 @@
       bilingualTooltip: typeof state.bilingualTooltip === 'string' && state.bilingualTooltip.trim() ? state.bilingualTooltip.trim() : media.bilingualTooltip,
     };
     if (changedSong || !media.canSeek || media.duration <= 0) cancelScrub();
+    syncAlbumPalette(bgWrap, state, changedSong);
     if (changedSong || typeof state.sleeve === 'string') {
       if (isConnected && /^#[0-9a-f]{6}$/i.test(state.sleeveAccent))
         restDots.style.setProperty('--sleeve-accent', state.sleeveAccent);
       else restDots.style.removeProperty('--sleeve-accent');
       const src = isConnected && state.sleeve?.startsWith('data:image/jpeg;base64,') ? state.sleeve : '';
-      for (const image of [sleeve, trackArt]) {
+      for (const image of [sleeve, trackArt, desktopCover]) {
         if (src && image.getAttribute('src') !== src) image.src = src;
         if (!src) image.removeAttribute('src');
         image.hidden = !src;
@@ -1736,6 +1989,8 @@
     }
     if (!isConnected || changedTrack) lyrics = [];
     if (isConnected && Array.isArray(state.lyrics)) lyrics = prepareFocusLyrics(state.lyrics);
+    songWaveform.setState(media.trackId, media.waveformEnabled && isConnected && !lyrics.length && !previewLine, media.isPlaying);
+    if (changedTrack || Array.isArray(state.lyrics)) { clearManualVerse(); syncLyricType(); verses.clear(); }
     if (changedTrack || (!isConnected && lastMedia.isConnected)) {
       hideBilingualOverlay(true);
     }
@@ -1856,7 +2111,7 @@
     const trial = Boolean(previewLine);
     const playing = trial ? previewPausedAge === null : media.isPlaying;
     const label = trial ? (playing ? t('pausePreview') : t('resumePreview')) : (playing ? t('pause') : t('play'));
-    const canJump = !trial && media.canSeek && lyrics.length > 0;
+    const canJump = !trial && media.canSeek && !media.readingLyrics && lyrics.length > 0;
     prevLineBtn.hidden = nextLineBtn.hidden = !canJump;
     pauseBtn.hidden = !trial && !media.canPlayPause;
     transport.hidden = !canJump && pauseBtn.hidden;
@@ -1870,7 +2125,12 @@
     dockMore.hidden = transport.hidden && trackStrip.hidden;
     if (dockEl.inert || trial || dockMore.hidden) setDockExpanded(dockMore.hidden);
     trackName.textContent = media.title;
-    trackArtist.textContent = media.artist;
+    setTrackArtist(media.artist);
+    if (desktopPlayerLayout) {
+      desktopTitle.textContent = media.title;
+      setDesktopArtist(media.artist);
+      desktopJacket.hidden = !media.isConnected || trial;
+    }
     trackSeek.setAttribute('aria-label', [media.title, media.artist, t('progress')].filter(Boolean).join(' · '));
     trackSeek.disabled = !media.canSeek || trackStrip.hidden;
     trackSeek.max = String(media.duration || 1);
@@ -2097,7 +2357,13 @@
   stageViewport.addEventListener('pointerdown', () => {
     stagePressWakes = document.body.classList.contains('is-quiet') || isAnyPopoverOpen();
   });
-  stageViewport.addEventListener('click', () => {
+  stageViewport.addEventListener('click', (event) => {
+    const rect = stageViewport.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    const hit = activeLyricHit;
+    if (hit && media.canSeek && !isAnyPopoverOpen() && x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom && lyrics.includes(hit.line)) {
+      seekLine(hit.line); wake(); stagePressWakes = false; return;
+    }
     dismissStatus();
     if (stagePressWakes || isAnyPopoverOpen() || document.body.classList.contains('is-quiet')) {
       stagePressWakes = false;
@@ -2110,6 +2376,23 @@
   });
 
   // Event wiring
+  stageViewport.addEventListener('wheel', event => {
+    if ((!multiEnabled && !media.readingLyrics) || previewLine || !media.isConnected || !lyrics.length || isAnyPopoverOpen() ||
+        !event.deltaY || event.target.closest('input, select, textarea, #dock')) return;
+    const inner = event.target.closest('.verse.has-overflow');
+    if (inner && (event.deltaY < 0 ? inner.scrollTop > 0 : inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1)) {
+      if (manualVerseTrack === trackId && manualVerseIndex >= 0) armManualVerseReturn();
+      return;
+    }
+    event.preventDefault();
+    const position = timeline.positionAt(media, performance.now());
+    const start = manualVerseTrack === trackId && manualVerseIndex >= 0 ? manualVerseIndex :
+      (media.readingLyrics ? 0 : Math.max(0, timeline.precedingLine(lyrics, position)));
+    manualVerseIndex = Math.max(0, Math.min(lyrics.length - 1,start + Math.sign(event.deltaY)));
+    manualVerseTrack = trackId;
+    armManualVerseReturn();
+    tick(); wake();
+  }, {passive:false});
   document.querySelector('#prev-stage').addEventListener('click', () => stepStage(-1));
   document.querySelector('#next-stage').addEventListener('click', () => stepStage(1));
   prevLineBtn.addEventListener('click', () => { jumpLine(-1); wake(); });
@@ -2420,6 +2703,7 @@
   syncWindowChrome();
   host?.addEventListener('message', receiveMediaState);
   const initialStage = catalog.STAGES.some(stage => stage.id === savedScene.stage) ? savedScene.stage : defaultStage;
+  syncSceneAlbumField();
   chooseStage(location.hash.slice(1) || initialStage, true);
   scheduleIdleWork(warmScenePreviews, 180);
   postHostReady();

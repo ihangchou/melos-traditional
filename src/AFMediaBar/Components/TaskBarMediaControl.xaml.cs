@@ -3646,6 +3646,9 @@ namespace AFMediaBar.Components
             SongLyricsPanel.Visibility = showLyrics ? Visibility.Visible : Visibility.Collapsed;
 
             var newPrimary = showLyrics ? _activeLyric : string.Empty;
+            var fontBasis = TryFindResource("CapsuleMediaTextFontFamily") as System.Windows.Media.FontFamily ?? SystemFonts.MessageFontFamily;
+            var script = settings.LyricsLanguageMode == LyricsLanguageMode.TranslationFirst ? LocalizedLyricTypography.Detect(newPrimary) : LocalizedLyricTypography.ScriptFor(newPrimary, _snapshot.Lyrics?.Document);
+            foreach (var b in new[] { SongLyrics, SongLyricsHighlight, SongLyricsActiveGlow }) LocalizedLyricTypography.Apply(b, fontBasis, script);
             var newSecondary = showSecondary ? _secondaryLyric : string.Empty;
             // A duplicate media snapshot must not replace the outgoing text halfway through its fade.
             if (animate && _lyricTransitionPending && newPrimary == _pendingPrimaryLyric && newSecondary == _pendingSecondaryLyric)
@@ -4333,7 +4336,7 @@ namespace AFMediaBar.Components
         private void TaskbarVolumeButton_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             _volumeSurface = TaskbarVolumeButton;
-            VolumeWheelRequested?.Invoke(this, new PlayerSurfaceWheelEventArgs(e.Delta, false, false, false));
+            // Wheel volume intentionally disabled; click or drag the volume slider instead.
             e.Handled = true;
         }
 
@@ -4389,7 +4392,7 @@ namespace AFMediaBar.Components
         private void TaskbarVolumeSurface_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             _volumeSurface = TaskbarVolumeSurface;
-            VolumeWheelRequested?.Invoke(this, new PlayerSurfaceWheelEventArgs(e.Delta, false, false, false));
+            // Wheel volume intentionally disabled; click or drag the volume slider instead.
             e.Handled = true;
         }
 

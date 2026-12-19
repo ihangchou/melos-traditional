@@ -69,11 +69,13 @@
       matrix.f += from.y - to.y + (center - to.y) * (ratio - 1);
       moves.push([entry, matrix.scale(ratio).toString()]);
     }
-    for (const [entry, transform] of moves) {
+    moves.forEach(([entry, transform]) => {
       entry.motion = entry.row.animate([{ offset: 0, transform }], {
-        duration, easing: 'cubic-bezier(.24,.48,.22,1)',
+        duration, easing: 'cubic-bezier(.25,.16,.24,1)',
       });
-    }
+      // A later lyric may interrupt this one. Cancellation is normal.
+      entry.motion.finished.catch(() => {});
+    });
   }
 
   window.createFocusVerses = (stack, seek) => {
@@ -81,8 +83,10 @@
     let source, previous, currentCues;
     let lit = 0;
     let hasTranslations = false;
+    let hasEastAsianContext = false;
 
     function clear() {
+      stack.toggleAttribute('data-peripheral-focus', false);
       stack.hidden = true;
       stack.replaceChildren();
       rows.clear();
@@ -94,6 +98,7 @@
       if (source !== lines) {
         clear();
         hasTranslations = lines.some(line => line.translation);
+        hasEastAsianContext = window.focusCatalog.hasEastAsianSongContext(lines);
       }
       const radius = height >= 535 ? 2 : 1;
       const { first, last } = window.focusMediaTimeline.verseRange(lines.length, center, radius);
@@ -119,7 +124,9 @@
       const paired = bilingual && hasTranslations;
       stack.classList.toggle('is-bilingual', paired);
       stack.dataset.tone = type.tone;
+      stack.toggleAttribute('data-han-default', type.auto && type.tone !== 'kai' && !paired);
       stack.style.setProperty('--verse-ink', stage.ink?.stops?.[0] || '#fffaf4');
+      stack.style.setProperty('--verse-secondary-face', type.secondaryFamily || type.family);
       for (const [index, entry] of rows) {
         if (index >= first && index <= last) continue;
         entry.row.remove();
@@ -129,12 +136,15 @@
       const size = Math.max(17, Math.min(width * .057, slot * (paired ? .414 : .52), 66) * type.scale);
       if (!stable || delta) stack.style.setProperty('--verse-slot', slot + 'px');
       const short = height <= 490;
-      const limit = short ? Math.min(slot * 1.78, size * (paired ? 4.45 : 3.7)) : slot * 1.17;
+      const limit = short ? Math.min(slot * 1.78, size * (paired ? 4.45 : 3.7)) : slot * 1.65;
       const fitting = [];
       for (let i = last; i >= first; i--) {
         const added = !rows.has(i);
         if (added) {
           const entry = makeRow(lines[i], i, seek);
+          const han = !hasEastAsianContext && !lines[i].translation &&
+            window.focusCatalog.isPredominantlyHan(lines[i].text);
+          entry.row.firstElementChild.toggleAttribute('data-han', han);
           stack.insertBefore(entry.row, rows.get(i + 1)?.row || null);
           rows.set(i, entry);
         }
@@ -152,7 +162,7 @@
         if (!stable || added) {
           row.style.fontSize = Math.round(size * 2) / 2 + 'px';
           row.classList.remove('has-overflow');
-          fitting.push({ row, low: 14, high: size });
+          fitting.push({ row, low: 11, high: size });
         }
       }
       // Fit each line once per viewport. scrollHeight includes the out-of-flow
@@ -183,8 +193,10 @@
         // A scrub goes straight to its destination. Never scroll through skipped lines.
         const target = rows.get(center);
         target.motion = target.row.animate([{ offset: 0, opacity: .66 }],
-          { duration: 145, easing: 'ease-out' });
+          { duration: 205, easing: 'cubic-bezier(.22,.12,.28,1)' });
+        target.motion.finished.catch(() => {});
       }
+      stack.toggleAttribute('data-peripheral-focus', context && !reduced);
       currentCues?.forEach(({ span }) => span.classList.remove('is-ahead'));
       currentCues = timed ? rows.get(active)?.cues : null;
       lit = currentCues?.length || 0;

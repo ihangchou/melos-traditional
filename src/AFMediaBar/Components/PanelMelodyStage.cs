@@ -662,12 +662,86 @@ public sealed class PanelMelodyStage : FrameworkElement
         InvalidateVisual();
     }
 
+    private const int SongWaveformBarCount = 7;
+    private readonly float[] _songWaveformPeaks = new float[SongWaveformBarCount];
+    private bool _showsSongWaveform;
+    private bool _songWaveformHasSignal;
+
+    /// <returns>True only when this update invalidates the waveform drawing.</returns>
+    internal bool SetSongWaveform(ReadOnlySpan<float> ranges)
+    {
+        Span<float> peaks = stackalloc float[SongWaveformBarCount];
+        peaks.Clear();
+        bool hasSignal = false;
+        if (ranges.Length >= SongWaveformCapture.ValueCount)
+        {
+            for (int bar = 0; bar < peaks.Length; bar++)
+            {
+                int a = bar * SongWaveformCapture.PointCount / peaks.Length;
+                int b = (bar + 1) * SongWaveformCapture.PointCount / peaks.Length;
+                float peak = 0;
+                for (int i = a; i < b; i++)
+                {
+                    float low = ranges[i * 2], high = ranges[i * 2 + 1];
+                    peak = Math.Max(peak, Math.Max(-low, high));
+                    hasSignal |= Math.Abs(low) > .001 || Math.Abs(high) > .001;
+                }
+                peaks[bar] = Math.Clamp(peak, 0, 1);
+            }
+        }
+
+        // The pixels depend only on these seven exact heights and the signal
+        // opacity, not on which sample produced a peak within the same bin.
+        if (_showsSongWaveform && _songWaveformHasSignal == hasSignal &&
+            peaks.SequenceEqual(_songWaveformPeaks.AsSpan()))
+            return false;
+
+        peaks.CopyTo(_songWaveformPeaks.AsSpan());
+        _songWaveformHasSignal = hasSignal;
+        _showsSongWaveform = true;
+        InvalidateVisual();
+        return true;
+    }
+
+    internal void ClearSongWaveform()
+    {
+        if (!_showsSongWaveform) return;
+        _showsSongWaveform = false;
+        _songWaveformHasSignal = false;
+        Array.Clear(_songWaveformPeaks);
+        InvalidateVisual();
+    }
+
+    private void DrawSongWaveform(DrawingContext dc, double width, double height)
+    {
+        const double minSpan = 3.5, maxSpan = 31;
+        double scale = Math.Clamp(Math.Min(width / 140, height / 85), .58, 1.25);
+        double y = height * FullCenterYFraction, barWidth = minSpan * scale;
+        Brush? brush = _highContrast ? SystemColors.WindowTextBrush : _c1NodeBrush;
+        if (brush is null) return;
+        dc.PushOpacity(_songWaveformHasSignal ? .92 : .48);
+        for (int bar = 0; bar < _songWaveformPeaks.Length; bar++)
+        {
+            double span = (minSpan + (maxSpan - minSpan) * _songWaveformPeaks[bar]) * scale;
+            double x = width / 2 + (bar - 3) * 8.5 * scale;
+            var rect = new Rect(x - barWidth / 2, y - span / 2, barWidth, span);
+            dc.DrawRoundedRectangle(brush, null, rect, barWidth / 2, barWidth / 2);
+        }
+        dc.Pop();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth;
         double h = ActualHeight;
         if (w < 48 || h < 36)
             return;
+
+        if (_showsSongWaveform && !_isInterlude && _activeStyle != PanelMelodyStyle.Dots)
+        {
+            DrawSongWaveform(dc, w, h);
+            return;
+        }
 
         if (_activeStyle == PanelMelodyStyle.Dots)
         {

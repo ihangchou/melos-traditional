@@ -46,6 +46,10 @@ public sealed partial class MediaSessionService : IDisposable, IMemoryPrunable, 
     private readonly DispatcherTimer _systemResyncTimer;
     private readonly DispatcherTimer _appleSnapshotTimer;
     private DateTimeOffset _lastAppleNativeEventAt;
+    private (string Title, string Artist, string Album)? _appleArtworkRecoveryTrack;
+    private int _appleArtworkRecoveryGeneration;
+    private int _appleArtworkRecoveryAttempts;
+    private bool _appleArtworkRecoveryPending;
     private static readonly TimeSpan[] SystemRetryDelays =
         [TimeSpan.FromMilliseconds(1200), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(6)];
     private int _systemRetryIndex;
@@ -889,6 +893,12 @@ public sealed partial class MediaSessionService : IDisposable, IMemoryPrunable, 
             return await provider.TrySeekAsync(displayed, positionSeconds, StillSelected)
                 ? SeekDispatchResult.PendingAsync
                 : SeekDispatchResult.Failed;
+        }
+        if (NativeMediaTransport.IsAppleMusic(displayed.SourceId) && !_sessionSnapshot.CanSeek)
+        {
+            var moved = await _appleScrubber.SeekAsync(displayed, positionSeconds, StillSelected);
+            if (moved && StillSelected()) ScheduleRefresh();
+            return moved && StillSelected() ? SeekDispatchResult.PendingAsync : SeekDispatchResult.Failed;
         }
         var systemAccepted = await SeekSystemAsync(positionSeconds);
         if (!systemAccepted)
@@ -1982,7 +1992,37 @@ public sealed partial class MediaSessionService : IDisposable, IMemoryPrunable, 
         }
         Publish(snapshot, selected);
         TryRequestFallbackLyrics();
+        if (IsAppleMusic(selected.Id)) ScheduleAppleArtworkRecovery(selected, properties, snapshot);
         return true;
+    }
+
+    private void ScheduleAppleArtworkRecovery(MediaSession selected,
+        GlobalSystemMediaTransportControlsSessionMediaProperties properties, MediaSnapshot snapshot)
+    {
+        var track = (properties.Title ?? "", properties.Artist ?? "", properties.AlbumTitle ?? "");
+        if (_appleArtworkRecoveryTrack != track)
+        {
+            _appleArtworkRecoveryTrack = track;
+            _appleArtworkRecoveryGeneration++;
+            _appleArtworkRecoveryAttempts = 0;
+            _appleArtworkRecoveryPending = false;
+        }
+        if (snapshot.Artwork is not null || string.IsNullOrWhiteSpace(track.Item1) ||
+            string.Equals(track.Item1, "Connecting.", StringComparison.OrdinalIgnoreCase) ||
+            _appleArtworkRecoveryAttempts >= 2 || _appleArtworkRecoveryPending) return;
+        _appleArtworkRecoveryPending = true;
+        var attempt = ++_appleArtworkRecoveryAttempts;
+        _ = RetryAppleArtworkAsync(selected, _appleArtworkRecoveryGeneration, attempt);
+    }
+
+    private async Task RetryAppleArtworkAsync(MediaSession selected, int generation, int attempt)
+    {
+        await Task.Delay(attempt == 1 ? 750 : 2100);
+        if (_isDisposed || generation != _appleArtworkRecoveryGeneration) return;
+        _appleArtworkRecoveryPending = false;
+        if (_selection.SelectedKey != selected.Id || CurrentSnapshot is not { } current ||
+            !IsAppleMusic(current.SourceId) || current.Artwork is not null) return;
+        await RefreshNativeSnapshotAsync(selected, refreshMetadata: true, appleTimerPoll: false);
     }
 
     private void RefreshSnapshot(IReadOnlyList<MediaSession> sessions, bool refreshMetadata = false, bool appleTimerPoll = false)
@@ -2573,6 +2613,7 @@ public sealed partial class MediaSessionService : IDisposable, IMemoryPrunable, 
             : null;
     }
 
+    private readonly AppleMusicScrubber _appleScrubber = new();
     private void PublishResolved(MediaSnapshot snapshot)
     {
         if (_isDisposed)
@@ -2606,6 +2647,8 @@ public sealed partial class MediaSessionService : IDisposable, IMemoryPrunable, 
         }
         snapshot = _playbackExpectation.Apply(snapshot, !_qqPlayback.WaitingForCommandSample, DateTimeOffset.UtcNow);
         snapshot = _qqTrackPreview.Apply(snapshot, _sessionSnapshot);
+        if (!snapshot.CanSeek && _appleScrubber.Observe(snapshot, ScheduleRefresh))
+            snapshot = snapshot with { CanSeek = true };
         if (!snapshot.CanSeek && GetQQSeekOwner(snapshot).HasValue)
             snapshot = snapshot with { CanSeek = true };
         PublishDisplay(snapshot);

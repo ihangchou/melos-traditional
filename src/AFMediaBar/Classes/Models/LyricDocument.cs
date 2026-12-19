@@ -104,4 +104,7 @@ public sealed record LyricDocument(
     /// Empty document used when lyrics are absent or parsing failed, leaving the UI on title and artist.
     /// </summary>
     public static LyricDocument Empty { get; } = new([], LyricsSyncType.Unknown, "none");
+
+    // A pronunciation tag, not the user's UI/character region.
+    internal string? PronunciationLanguage { get; init; }
 }

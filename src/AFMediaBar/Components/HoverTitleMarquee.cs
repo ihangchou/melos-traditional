@@ -29,6 +29,27 @@ public static class HoverTitleMarquee
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
     public static bool GetEnabled(DependencyObject target) => (bool)target.GetValue(EnabledProperty);
 
+    public static readonly DependencyProperty AutoScrollProperty = DependencyProperty.RegisterAttached(
+        "AutoScroll", typeof(bool), typeof(HoverTitleMarquee), new PropertyMetadata(false, (sender, e) =>
+        {
+            if (sender is TextBlock text && Interactions.TryGetValue(text, out var interaction))
+                interaction.TextChanged();
+        }));
+    public static bool GetAutoScroll(DependencyObject target) => (bool)target.GetValue(AutoScrollProperty);
+    public static void SetAutoScroll(DependencyObject target, bool value) => target.SetValue(AutoScrollProperty, value);
+    // A lyric has less time on screen than a track title; give its hidden end an earlier reveal.
+    public static readonly DependencyProperty LyricTimingProperty = DependencyProperty.RegisterAttached(
+        "LyricTiming", typeof(bool), typeof(HoverTitleMarquee), new PropertyMetadata(false));
+    public static bool GetLyricTiming(DependencyObject target) => (bool)target.GetValue(LyricTimingProperty);
+    public static void SetLyricTiming(DependencyObject target, bool value) => target.SetValue(LyricTimingProperty, value);
+
+    internal static (double Distance, TimeSpan Travel) ResolveAutomaticTravel(double naturalWidth, double viewportWidth, bool lyric = false)
+    {
+        var distance = Math.Max(0, naturalWidth - viewportWidth);
+        if (!double.IsFinite(distance) || viewportWidth <= 0 || distance < 2) return (0, TimeSpan.Zero);
+        return (distance, TimeSpan.FromSeconds(Math.Max(0.5, distance / (lyric ? 64 : 28))));
+    }
+
     private static void ObservedTextChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         if (sender is TextBlock text && Interactions.TryGetValue(text, out var interaction))
@@ -48,12 +69,30 @@ public static class HoverTitleMarquee
         else if (Interactions.TryGetValue(text, out var interaction)) interaction.Detach();
     }
 
+    internal static DoubleAnimationUsingKeyFrames CreateTitleLoop(double period, double pixelsPerSecond)
+    {
+        var startPause = TimeSpan.FromSeconds(.65);
+        var travel = TimeSpan.FromSeconds(period / pixelsPerSecond);
+        var loop = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        loop.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        loop.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(startPause)));
+        loop.KeyFrames.Add(new LinearDoubleKeyFrame(-period, KeyTime.FromTimeSpan(startPause + travel)));
+        return loop;
+    }
+
+    private sealed class TitleLoopCopy : TextBlock
+    {
+        protected override System.Windows.Automation.Peers.AutomationPeer? OnCreateAutomationPeer() => null;
+    }
+
+
     private sealed class Interaction(TextBlock text)
     {
         private readonly DispatcherTimer _delay = new(DispatcherPriority.Background, text.Dispatcher)
         { Interval = TimeSpan.FromMilliseconds(560) };
         private FrameworkElement? _viewport;
         private TranslateTransform? _translation;
+        private TextBlock? _loopCopy;
         private Transform? _originalTransform;
         private TextTrimming _originalTrimming;
         private HorizontalAlignment _originalAlignment;
@@ -104,7 +143,7 @@ public static class HoverTitleMarquee
                 new Binding(nameof(TextBlock.Text)) { RelativeSource = RelativeSource.Self, Mode = BindingMode.OneWay });
             BindingOperations.SetBinding(text, ObservedStrengthProperty,
                 new Binding { RelativeSource = RelativeSource.Self,
-                    Path = new PropertyPath("(0)", GlassControlMotion.MotionStrengthProperty), Mode = BindingMode.OneWay });
+                    Path = new PropertyPath("(0)", GlassControlMotion.MotionStrengthProperty), Mode = BindingMode.OneWay }); ScheduleReveal();
         }
 
         private void StopObserving()
@@ -125,35 +164,41 @@ public static class HoverTitleMarquee
         private bool AllowsMotion => MotionPolicy.ResolveCurrent().UseDecorativeEffects &&
             GlassControlMotion.GetMotionStrength(text) >= 0.4;
 
-        private void MouseEnter(object sender, MouseEventArgs e)
+        private void ScheduleReveal()
         {
-            if (!AllowsMotion || _viewport is null || !text.IsVisible) return;
+            if (!AllowsMotion || _viewport is null || !text.IsVisible || _expanded ||
+                !(GetAutoScroll(text) || text.IsMouseOver)) return;
             _delay.Stop();
+            _delay.Interval = TimeSpan.FromMilliseconds(GetAutoScroll(text) ? (GetLyricTiming(text) ? 120 : 1000) : 560);
             _delay.Start();
         }
 
-        private void MouseLeave(object sender, MouseEventArgs e) => ReturnHome(AllowsMotion);
+        private void MouseEnter(object sender, MouseEventArgs e) => ScheduleReveal();
+        private void MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (!GetAutoScroll(text)) ReturnHome(AllowsMotion);
+        }
         internal void TextChanged()
         {
             if (!_observing) return;
             ReturnHome(false);
-            if (text.IsMouseOver) MouseEnter(text, null!);
+            ScheduleReveal();
         }
         internal void MotionChanged()
         {
             if (!_observing) return;
-            if (!AllowsMotion) ReturnHome(false);
+            if (!AllowsMotion) ReturnHome(false); else ScheduleReveal();
         }
-        private void Viewport_SizeChanged(object sender, SizeChangedEventArgs e) => ReturnHome(false);
+        private void Viewport_SizeChanged(object sender, SizeChangedEventArgs e) { ReturnHome(false); ScheduleReveal(); }
         private void Viewport_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (!text.IsVisible) ReturnHome(false);
+            if (!text.IsVisible) ReturnHome(false); else ScheduleReveal();
         }
 
         private void Delay_Tick(object? sender, EventArgs e)
         {
             _delay.Stop();
-            if (!text.IsMouseOver || !AllowsMotion || _viewport is null || !text.IsVisible) return;
+            if ((!GetAutoScroll(text) && !text.IsMouseOver) || !AllowsMotion || _viewport is null || !text.IsVisible) return;
             RevealTitle();
         }
 
@@ -166,8 +211,7 @@ public static class HoverTitleMarquee
                 text.FlowDirection, typeface, text.FontSize, text.Foreground ?? Brushes.White,
                 VisualTreeHelper.GetDpi(text).PixelsPerDip);
             double naturalWidth = Math.Ceiling(formatted.WidthIncludingTrailingWhitespace + Math.Max(0, formatted.OverhangTrailing) + 2);
-            double overflow = naturalWidth - _viewport.ActualWidth;
-            if (overflow < 2 || _viewport.ActualWidth <= 0) return;
+            var (overflow, travel) = ResolveAutomaticTravel(naturalWidth, _viewport.ActualWidth, GetLyricTiming(text)); if (overflow <= 0) return;
 
             if (!_expanded)
             {
@@ -192,7 +236,41 @@ public static class HoverTitleMarquee
             double current = _translation!.X;
             _translation.BeginAnimation(TranslateTransform.XProperty, null);
             _translation.X = current;
-            // A single, constant-speed reveal. No perpetual timer/scroll loop remains after reaching the end.
+            if (GetAutoScroll(text))
+            {
+                var host = _viewport as Canvas;
+                double origin = Canvas.GetLeft(text);
+                if (!double.IsFinite(origin)) origin = 0;
+                // When the duplicate occupies the original's starting point, resetting
+                // the animation swaps two pixel-identical titles. There is no return sweep.
+                double period = host is null ? overflow : naturalWidth + Math.Clamp(_viewport.ActualWidth * .09, 22, 42);
+                if (host is not null)
+                {
+                    if (_loopCopy is null)
+                    {
+                        var copy = new TitleLoopCopy {
+                            IsHitTestVisible = false, Focusable = false,
+                            TextTrimming = TextTrimming.None, TextWrapping = TextWrapping.NoWrap
+                        };
+                        foreach (var property in new[] { TextBlock.TextProperty, TextBlock.FontFamilyProperty,
+                                     TextBlock.FontSizeProperty, TextBlock.FontStretchProperty, TextBlock.FontWeightProperty,
+                                     TextBlock.FontStyleProperty, TextBlock.ForegroundProperty, TextBlock.LanguageProperty,
+                                     TextBlock.FlowDirectionProperty, UIElement.OpacityProperty, FrameworkElement.MarginProperty })
+                            BindingOperations.SetBinding(copy, property, new Binding { Source = text, Path = new PropertyPath(property) });
+                        _loopCopy = copy;
+                        host.Children.Insert(host.Children.IndexOf(text)+1, copy);
+                    }
+                    _loopCopy.Width = naturalWidth;
+                    _loopCopy.RenderTransform = text.RenderTransform;
+                    Canvas.SetLeft(_loopCopy, origin + period);
+                    double top = Canvas.GetTop(text);
+                    if (double.IsFinite(top)) Canvas.SetTop(_loopCopy, top);
+                }
+                _translation.BeginAnimation(TranslateTransform.XProperty, CreateTitleLoop(period, 28));
+                return;
+
+            }
+            // A single, constant-speed hover reveal for callers without AutoScroll.
             var reveal = new DoubleAnimation(current, -overflow, TimeSpan.FromSeconds(Math.Max(0.5, (overflow + current) / 28)))
             { FillBehavior = FillBehavior.Stop };
             reveal.Completed += (_, _) =>
@@ -238,6 +316,8 @@ public static class HoverTitleMarquee
             text.SetCurrentValue(FrameworkElement.HorizontalAlignmentProperty, _originalAlignment);
             text.SetCurrentValue(TextBlock.TextTrimmingProperty, _originalTrimming);
             text.SetCurrentValue(ToolTipService.IsEnabledProperty, _originalToolTipEnabled);
+            if (_loopCopy is { Parent: Canvas host }) host.Children.Remove(_loopCopy);
+            _loopCopy = null;
             _translation = null;
             _expanded = false;
         }

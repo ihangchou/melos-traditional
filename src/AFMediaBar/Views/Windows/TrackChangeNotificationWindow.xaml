@@ -32,7 +32,7 @@
             <GradientStop Color="#00FFFFFF" Offset="1" />
         </RadialGradientBrush>
     </ui:FluentWindow.Resources>
-    <Border x:Name="AnimatedRoot" Margin="8" CornerRadius="15" BorderThickness="1"
+    <Border x:Name="AnimatedRoot" Margin="8" CornerRadius="17" BorderThickness="1"
             Background="{DynamicResource AfSettingsPlayerMenuSurfaceBrush}"
             BorderBrush="{DynamicResource AfSettingsPopupRimBrush}"
             Effect="{DynamicResource AfNotificationShadowEffect}"
@@ -44,7 +44,7 @@
             </TransformGroup>
         </Border.RenderTransform>
         <Grid>
-            <Border Margin="1" CornerRadius="14" BorderThickness="0,1,0,0" IsHitTestVisible="False"
+            <Border Margin="1" CornerRadius="16" BorderThickness="0,1,0,0" IsHitTestVisible="False"
                     BorderBrush="{DynamicResource AfSettingsPopupSheenBrush}" />
             <Grid Margin="11,10,14,10">
                 <Grid.ColumnDefinitions>
@@ -65,7 +65,7 @@
                     </components:MatteVinylDisc>
                     <Grid Width="48" HorizontalAlignment="Left">
                         <Border CornerRadius="7" Background="{DynamicResource AfSettingsWellBrush}" />
-                        <ui:SymbolIcon x:Name="ArtworkPlaceholder" Symbol="MusicNote220" FontSize="23"
+                        <components:ApplePlayerIcon x:Name="ArtworkPlaceholder" Symbol="MusicNote220" FontSize="23"
                                        Foreground="{DynamicResource AfSettingsPopupMutedTextBrush}" />
                         <Rectangle RadiusX="7" RadiusY="7">
                             <Rectangle.Fill>

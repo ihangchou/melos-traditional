@@ -103,7 +103,7 @@
             <ScaleTransform x:Name="FlyoutScale" ScaleX="1" ScaleY="1" />
         </Grid.RenderTransform>
         <Border x:Name="FlyoutShadow"
-                CornerRadius="16"
+                CornerRadius="18"
                 Background="{DynamicResource AfSettingsPlayerMenuSurfaceBrush}"
                 Effect="{DynamicResource AfFlyoutShadowEffect}"
                 SnapsToDevicePixels="False"
@@ -111,7 +111,7 @@
         <Border x:Name="FlyoutRoot"
                 Style="{StaticResource AfPopupGlassBorder}"
                 Background="{DynamicResource AfSettingsPlayerMenuSurfaceBrush}"
-                CornerRadius="16"
+                CornerRadius="18"
                 SnapsToDevicePixels="False">
             <Grid>
                 <Border x:Name="FlyoutAmbientGlow"
@@ -143,7 +143,7 @@
                                Command="{Binding RefreshCommand}"
                                AutomationProperties.Name="{DynamicResource Loc.Panel.AudioFlyout.Refresh}"
                                ToolTip="{DynamicResource Loc.Panel.AudioFlyout.Refresh}">
-                        <ui:SymbolIcon Symbol="ArrowSync24" FontSize="14"
+                        <components:ApplePlayerIcon Symbol="ArrowSync24" FontSize="14"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ui:Button}}}" />
                     </ui:Button>
                 </Grid>
@@ -208,7 +208,7 @@
                             <TextBlock Text="{Binding SpatialAudioText}" FontSize="11.5" Margin="0,2,0,0"
                                        Foreground="{DynamicResource AfSettingsPopupMutedTextBrush}" />
                         </StackPanel>
-                        <ui:SymbolIcon Grid.Column="1" Symbol="Open24" FontSize="14" VerticalAlignment="Center"
+                        <components:ApplePlayerIcon Grid.Column="1" Symbol="Open24" FontSize="14" VerticalAlignment="Center"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                     </Grid>
                 </Button>

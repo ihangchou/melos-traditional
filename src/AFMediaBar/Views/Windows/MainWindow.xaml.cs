@@ -1301,6 +1301,7 @@ namespace AFMediaBar.Views.Windows
                 _audioControlFlyoutWindow.Hide();
             RefreshTraySessionDiagnostics();
             RebuildTrayQuickOpenMenuItems();
+            RebuildTrayLyricsAttribution();
             ApplyTrayUpdateMenuItem(_updateService.CurrentState);
             if (TrayDesktopCardMenuItem is not null)
                 TrayDesktopCardMenuItem.IsChecked = SettingsManager.Current.DesktopCard.IsOpen;
@@ -1313,6 +1314,33 @@ namespace AFMediaBar.Views.Windows
             TrayMenu.PlacementTarget = this;
             OpenTrayMenu(TrayMenu, request, bounds, _trayIconService.ReturnKeyboardFocus,
                 _mouseInputMonitor, () => !_isClosing);
+        }
+
+        private System.Windows.Controls.MenuItem? _trayLyricsAttribution;
+
+        private void RebuildTrayLyricsAttribution()
+        {
+            if (_trayLyricsAttribution is not null)
+            {
+                TrayMenu.Items.Remove(_trayLyricsAttribution);
+                _trayLyricsAttribution = null;
+            }
+            if (_mediaSessionService.CurrentSnapshot?.Lyrics?.Attribution is not { } credit)
+                return;
+            var source = new Wpf.Ui.Controls.MenuItem { Header = "Lyrics from Unison" };
+            source.Click += (_, _) => OpenLyricCredit(credit.SourceLink);
+            var author = new Wpf.Ui.Controls.MenuItem { Header = credit.Contributor.Replace("_", "__") };
+            author.Click += (_, _) => OpenLyricCredit(credit.ContributorLink);
+            _trayLyricsAttribution = new Wpf.Ui.Controls.MenuItem { Header = "Unison: " + credit.Contributor.Replace("_", "__") };
+            _trayLyricsAttribution.Items.Add(source);
+            _trayLyricsAttribution.Items.Add(author);
+            TrayMenu.Items.Insert(0, _trayLyricsAttribution);
+        }
+
+        private static void OpenLyricCredit(Uri link)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
         }
 
         internal static void OpenTrayMenu(System.Windows.Controls.ContextMenu menu,

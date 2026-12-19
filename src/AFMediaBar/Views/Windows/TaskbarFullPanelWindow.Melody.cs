@@ -13,6 +13,19 @@ namespace AFMediaBar.Views.Windows;
 public partial class TaskbarFullPanelWindow
 {
     private readonly float[] _melodySpectrumBuffer = new float[PanelMelodyPolicy.MelodyBandCount];
+    private readonly float[] _songWaveformSamples = new float[SongWaveformCapture.ValueCount];
+    private SongWaveformCapture? _songWaveformCapture;
+    private bool ShowsSongWaveform => _melodyMode == PanelMelodyStageMode.NoLyrics &&
+        _melodyEffectiveStyle is not (PanelMelodyStyle.Dots or PanelMelodyStyle.Off);
+
+    private void StopTaskbarSongWaveform(bool keepBaseline)
+    {
+        _songWaveformCapture?.Dispose();
+        _songWaveformCapture=null;
+        if(MelodyStage is null)return;
+        if(keepBaseline)MelodyStage.SetSongWaveform([]);
+        else MelodyStage.ClearSongWaveform();
+    }
     private (double Start, double End) _melodyInterval;
     private double _unattendedMelodySeconds;
     private PanelMelodyStageMode _melodyMode = PanelMelodyStageMode.Hidden;
@@ -286,7 +299,9 @@ public partial class TaskbarFullPanelWindow
         bool wanted = allowLoop && MelodyStage.ActiveStyle != PanelMelodyStyle.Dots && (playing || !EmphasizesNextLyric && MelodyStage.HasPendingMotion);
 
         MelodyStage.SetHighContrastMode(highContrast);
-        if (!allowLoop && stageVisible && ShowsMelody)
+        if (!stageVisible || !ShowsSongWaveform || !playing || !allowLoop)
+            StopTaskbarSongWaveform(stageVisible && ShowsSongWaveform);
+        if (!allowLoop && stageVisible && ShowsMelody && !ShowsSongWaveform)
             MelodyStage.SetReducedMotionPose(playing, _melodyMode == PanelMelodyStageMode.Interlude);
 
         if (wanted == _melodyRenderingSubscribed)
@@ -325,6 +340,19 @@ public partial class TaskbarFullPanelWindow
         _melodyLastFrame = now;
 
         bool playing = _snapshot.IsConnected && (_toggleLatched ? _latchedPlaying : _snapshot.IsPlaying);
+        if (ShowsSongWaveform)
+        {
+            if(!playing)
+            {
+                StopMelodyStageRendering();
+                return;
+            }
+            _songWaveformCapture??=new SongWaveformCapture();
+            bool available=_songWaveformCapture.Read(_snapshot.SourceId,true,_songWaveformSamples);
+            MelodyStage.SetSongWaveform(available ? _songWaveformSamples : []);
+            return;
+        }
+
         double sampleInterval = 1.0 / targetFps;
         if (playing && (now - _melodyLastSample) / (double)Stopwatch.Frequency >= sampleInterval)
         {
@@ -359,6 +387,7 @@ public partial class TaskbarFullPanelWindow
         _melodyRenderingSubscribed = false;
         _melodyLastFrame = _melodyNextFrame = _melodyLastSample = 0;
         Array.Clear(_melodySpectrumBuffer);
+        StopTaskbarSongWaveform(!resetVisual && ShowsSongWaveform);
         if (!IsVisible)
         {
             _melodyStageHovered = false;

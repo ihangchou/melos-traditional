@@ -14,6 +14,31 @@
     <SolidColorBrush x:Key="HiFiAccentSoft" Color="#E4EBF5" />
     <SolidColorBrush x:Key="HiFiThumbGlow" Color="#B3C0CD" />
 
+    <!-- The taskbar Lyrics Card is the canonical track-credit treatment. -->
+    <Style x:Key="HiFiTrackTitleText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppPlayerTextFontFamily}" />
+        <Setter Property="FontSize" Value="15.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextOptions.TextHintingMode" Value="Animated" />
+    </Style>
+    <Style x:Key="HiFiTrackArtistText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppPlayerTextFontFamily}" />
+        <Setter Property="FontSize" Value="11.8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Opacity" Value="0.88" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextOptions.TextHintingMode" Value="Animated" />
+    </Style>
+    <LinearGradientBrush x:Key="BilingualDrumFadeMask" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00FFFFFF" Offset="0" />
+        <GradientStop Color="#FFFFFFFF" Offset="0.052" />
+        <GradientStop Color="#FFFFFFFF" Offset="0.953" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
     <!-- Intertextual Capsule-Twin Progress & Volume Rail Brushes -->
     <LinearGradientBrush x:Key="HiFiRailFill" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#C49DA5AF" Offset="0" />
@@ -303,17 +328,11 @@
             <Border x:Name="LineHit" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
                 <Grid HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                         <ContentPresenter />
-                        <Border x:Name="CueUnderline" Background="{DynamicResource HiFiDockInkStrongBrush}"
-                                Height="0.75" VerticalAlignment="Bottom" Opacity="0" />
                     </Grid>
             </Border>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter TargetName="CueUnderline" Property="Opacity" Value="0.52" />
-                </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Cursor" Value="Arrow" />
-                    <Setter TargetName="CueUnderline" Property="Opacity" Value="0" />
                 </Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
@@ -341,7 +360,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
-                    <ui:SymbolIcon x:Name="CheckMark" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                    <components:ApplePlayerIcon x:Name="CheckMark" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                                    FontSize="12" Foreground="{DynamicResource AfSettingsPopupHoverTextBrush}" Opacity="0.90"
                                    Symbol="Checkmark24" Visibility="Collapsed" />
                 </Grid>
@@ -387,7 +406,7 @@
                 <Grid Margin="4,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding SelectedItem.DisplayName, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource HiFiDeviceLabel}}" Foreground="{DynamicResource AfSettingsPopupTextBrush}" FontSize="{TemplateBinding FontSize}" FontWeight="Normal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <ui:SymbolIcon Grid.Column="1" Symbol="ChevronDown24" FontSize="9.5" Foreground="{DynamicResource AfSettingsPopupMutedTextBrush}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                    <components:ApplePlayerIcon Grid.Column="1" Symbol="ChevronDown24" FontSize="9.5" Foreground="{DynamicResource AfSettingsPopupMutedTextBrush}" VerticalAlignment="Center" Margin="5,0,0,0" />
                 </Grid>
                 <Popup x:Name="PART_Popup" HorizontalOffset="-14" VerticalOffset="8" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Placement="Top" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False">
                     <Grid Margin="14,14,14,16" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Animated">
@@ -423,7 +442,7 @@
             <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="8" SnapsToDevicePixels="False">
                 <Grid Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
                     <Grid.Resources>
-                        <Style TargetType="ui:SymbolIcon">
+                        <Style TargetType="components:ApplePlayerIcon">
                             <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
                         </Style>
                     </Grid.Resources>
@@ -437,7 +456,7 @@
                     <TextBlock x:Name="HeaderText" Grid.Column="1" Margin="9,0,12,0" Text="{TemplateBinding Header}" FontSize="12.5"
                                FontWeight="{TemplateBinding FontWeight}" VerticalAlignment="Center"
                                Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" />
-                    <ui:SymbolIcon x:Name="Check" Grid.Column="2" Symbol="Checkmark24" FontSize="12"
+                    <components:ApplePlayerIcon x:Name="Check" Grid.Column="2" Symbol="Checkmark24" FontSize="12"
                                    Foreground="{DynamicResource AfSettingsPopupHoverTextBrush}" Opacity="0.90" Visibility="Hidden" />
                 </Grid>
             </Border>
@@ -538,7 +557,8 @@
     <SolidColorBrush x:Key="HiFiDockInkStrongBrush" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="HiFiDockHoverBrush" Color="#22FFFFFF" />
     <SolidColorBrush x:Key="HiFiDockDividerBrush" Color="#26FFFFFF" />
-    <SolidColorBrush x:Key="HiFiContextLyricBrush" Color="#90FFE0E8" />
+    <SolidColorBrush x:Key="HiFiContextLyricBrush" Color="#FFFFE0E8" />
+    <SolidColorBrush x:Key="HiFiActiveTranslationBrush" Color="#F5FFF5F8" />
     <SolidColorBrush x:Key="HiFiWhisperPillBgBrush" Color="#11F0F5FF" />
     <SolidColorBrush x:Key="HiFiWhisperPillBorderBrush" Color="#1AE6EEFA" />
 
@@ -612,20 +632,7 @@
         <Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" /><Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource HiFiDockInkStrongBrush}" /><Setter Property="Cursor" Value="Hand" /><Setter Property="ClipToBounds" Value="False" />
-        <Setter Property="FocusVisualStyle">
-            <Setter.Value>
-                <Style TargetType="Control">
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate>
-                                <Border Width="13" Height="1.5" VerticalAlignment="Bottom" Margin="0,0,0,2"
-                                        Background="{DynamicResource HiFiDockInkStrongBrush}" />
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource HiFiRoundFocusVisual}" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
             <Grid x:Name="Surface" Background="Transparent" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
@@ -681,12 +688,12 @@
         <Setter Property="components:GlassSliderMotion.Enabled" Value="True" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
             <Grid Background="Transparent" Margin="0" ClipToBounds="False">
-                <Grid x:Name="RailSurface" VerticalAlignment="Bottom" Height="2.4" RenderTransformOrigin="0.5,1" ClipToBounds="False">
+                <Grid x:Name="RailSurface" VerticalAlignment="Bottom" Height="3.6" RenderTransformOrigin="0.5,0.5" ClipToBounds="False">
                     <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1" /></Grid.RenderTransform>
-                    <Border CornerRadius="1.2" Background="{DynamicResource HiFiEdgeTrackBrush}" />
-                    <Border x:Name="HoverPreviewBar" Width="0" HorizontalAlignment="Left" CornerRadius="1.2"
+                    <Border CornerRadius="1.8" Background="{DynamicResource HiFiEdgeTrackBrush}" />
+                    <Border x:Name="HoverPreviewBar" Width="0" HorizontalAlignment="Left" CornerRadius="1.8"
                             Background="{DynamicResource HiFiEdgeHoverPreviewBrush}" Opacity="0" IsHitTestVisible="False">
-                        <Border Width="1.2" HorizontalAlignment="Right" CornerRadius="0,1.2,1.2,0"
+                        <Border Width="1.2" HorizontalAlignment="Right" CornerRadius="0,1.8,1.8,0"
                                 Background="{DynamicResource HiFiEdgeHoverTipBrush}" IsHitTestVisible="False" />
                     </Border>
                     <Border x:Name="ProgressOuterGlow"
@@ -696,21 +703,21 @@
                             CornerRadius="2.2"
                             IsHitTestVisible="False"
                             Background="{DynamicResource HiFiEdgeProgressGlowBrush}"
-                            Opacity="0.36" />
+                            Opacity="0.07" />
                     <Border x:Name="TrackLight"
                             Width="{Binding ActualWidth, ElementName=PART_SelectionRange}"
                             HorizontalAlignment="Left"
                             Margin="0,-2.2,0,0"
                             CornerRadius="1.6"
                             Background="{DynamicResource HiFiEdgeProgressGlowBrush}"
-                            Opacity="0.08"
+                            Opacity="0.02"
                             IsHitTestVisible="False" />
                     <Border x:Name="PART_SelectionRange"
-                            CornerRadius="1.2"
+                            CornerRadius="1.8"
                             HorizontalAlignment="Left"
                             ClipToBounds="True"
                             Background="{DynamicResource HiFiEdgeProgressFill}">
-                        <Border Width="18" HorizontalAlignment="Right" CornerRadius="0,1.2,1.2,0" IsHitTestVisible="False"
+                        <Border Width="18" HorizontalAlignment="Right" CornerRadius="0,1.8,1.8,0" IsHitTestVisible="False"
                                 Background="{DynamicResource HiFiEdgeProgressTipSheen}" />
                     </Border>
                 </Grid>

@@ -38,6 +38,38 @@ public sealed class LyricsService
         GetLyricsAsync(request, cancellationToken, onPlayableLyrics: null);
 
     internal async Task<LyricsResult?> GetLyricsAsync(
+        LyricsRequest request, CancellationToken cancellationToken, Action<LyricsResult>? onPlayableLyrics)
+    {
+        var localized = JapaneseOriginalLyricsPolicy.Localize(request);
+        var chinese = ChineseOriginalLyricsPolicy.Localize(localized);
+        var search = CantoneseLyricsPolicy.Localize(chinese);
+        if (search == localized)
+            search = ChineseOriginalLyricsPolicy.PreferExplicitChineseTitle(localized);
+        if (search == localized && !localized.RequireJapaneseOriginal && localized.NetEaseSongId is null && localized.QQTrackNumber == 0)
+            search = await AppleChineseTitleLookup.FindAsync(localized, cancellationToken).ConfigureAwait(false) ?? localized;
+        if (search != localized) search = search with { RequireChineseOriginal = true };
+        if (search != localized)
+            AppLogService.Current?.Info("Lyrics", $"Original catalogue lookup: {request.Title} -> {search.Title}");
+        Action<LyricsResult>? safePreview = onPlayableLyrics is null ? null : preview =>
+        {
+            var document = CantoneseLyricsPolicy.Mark(preview.Document, request);
+            LocalizedLyricTypography.Annotate(document);
+            onPlayableLyrics(ReferenceEquals(document, preview.Document) ? preview : preview with { Document = document });
+        };
+        var result = await GetLyricsCoreAsync(search, cancellationToken, safePreview).ConfigureAwait(false);
+        if (result is null && search != localized)
+            result = await GetLyricsCoreAsync(localized with { RequireChineseOriginal = search.RequireChineseOriginal }, cancellationToken, safePreview).ConfigureAwait(false);
+        if (result is null && localized.RequireJapaneseOriginal && localized.Title != request.Title)
+            result = await GetLyricsCoreAsync(request with { RequireJapaneseOriginal = true }, cancellationToken, safePreview).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (result is null) return null;
+        var marked = CantoneseLyricsPolicy.Mark(result.Document, request);
+        if (!ReferenceEquals(marked, result.Document)) result = result with { Document = marked };
+        return await LocalLyricRomanization.EnrichAsync(result, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<LyricsResult?> GetLyricsCoreAsync(
         LyricsRequest request,
         CancellationToken cancellationToken,
         Action<LyricsResult>? onPlayableLyrics)
@@ -62,8 +94,12 @@ public sealed class LyricsService
         // The memory reader can identify a recording by NetEase song ID even without an SMTC session.
         var sourceAppId = hasNetEaseId ? "cloudmusic" : request.SourceAppId;
         var available = hasNetEaseId ? _providers : _providers.Where(p => p.SourceName != LyricsSourceCatalog.NetEase).ToArray();
-        var providers = LyricsSourcePolicy.ResolveActive(available, settings.LyricsSource, sourceAppId, out var preferred).ToArray();
-        if (providers.Length == 0) return null;
+        var active = LyricsSourcePolicy.ResolveActive(available, settings.LyricsSource, sourceAppId, out var preferred);
+        var providers = active.Where(provider => provider is not UnisonLyricsProvider).ToArray();
+        // Only after the usual enabled sources fail, and never for non-Apple playback.
+        var lastResort = NativeMediaTransport.IsAppleMusic(sourceAppId)
+            ? active.OfType<UnisonLyricsProvider>().FirstOrDefault() : null;
+        if (providers.Length == 0) return await TryUnisonAsync();
 
         var startedAt = Stopwatch.GetTimestamp();
         var order = providers.Select(provider => provider.SourceName).ToArray();
@@ -76,6 +112,7 @@ public sealed class LyricsService
         using var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var pending = new Dictionary<int, Task<LyricsResult?>>();
         var candidates = new List<(int Index, LyricsResult Result)>();
+        var queried = new Dictionary<int, Task<LyricsResult?>>();
         LyricsResult? nativeLines = null;
         var previewPublished = false;
         try
@@ -90,7 +127,7 @@ public sealed class LyricsService
             }
             cancellationToken.ThrowIfCancellationRequested();
             if (first.IsCompletedSuccessfully && first.Result is { } fast && IsImmediate(0, fast))
-                return Hit(fast);
+                return await Hit(fast);
 
             pending.Add(0, first);
             for (var i = 1; i < providers.Length; i++)
@@ -118,7 +155,7 @@ public sealed class LyricsService
                 cancellationToken.ThrowIfCancellationRequested();
                 if (result is not null)
                 {
-                    if (IsImmediate(index, result)) return Hit(result);
+                    if (IsImmediate(index, result)) return await Hit(result);
                     candidates.Add((index, result));
                     if (index == nativeIndex && checkNativeWords && result.Document.SyncType == LyricsSyncType.LineSynced &&
                         (!LyricsAdoptionPolicy.NativeRequiresPerfectSearchMatch(preferred) || result.MatchScore == 100))
@@ -131,14 +168,14 @@ public sealed class LyricsService
 
                 // A perfect match cannot be beaten once the native and all higher-priority
                 // sources have reported. A native line-only result needs a verified word upgrade.
-                var best = candidates.Where(candidate => candidate.Result.MatchScore == 100 &&
+                var best = candidates.Where(candidate => candidate.Result.MatchScore == 100 && candidate.Result.Document.SyncType != LyricsSyncType.Unsynced &&
                         (nativeLines is null || LyricsAdoptionPolicy.CanUpgradeNativeLines(nativeLines, candidate.Result, request.DurationSeconds)))
                     .OrderBy(candidate => candidate.Index).FirstOrDefault();
                 if (best.Result is not null && (!pending.ContainsKey(nativeIndex) ||
                     LyricsAdoptionPolicy.NativeRequiresPerfectSearchMatch(preferred)))
                 {
                     if (!pending.Keys.Any(index => index < best.Index))
-                        return Hit(best.Result);
+                        return await Hit(best.Result);
                     // A higher-priority search can still tie this verified recording. Let the
                     // current track show it while that last choice is being resolved.
                     if (!previewPublished)
@@ -149,12 +186,16 @@ public sealed class LyricsService
                 }
             }
 
-            if (nativeLines is not null) return Hit(nativeLines);
+            if (nativeLines is not null) return await Hit(nativeLines);
+            var synced = candidates.Where(c => c.Result.Document.SyncType != LyricsSyncType.Unsynced).ToArray();
+            var eligible = synced.Length == 0 ? candidates.ToArray() : synced;
+            if (lastResort is not null && !eligible.Any(candidate => candidate.Result.MatchScore >= 70) &&
+                await TryUnisonAsync() is { } fallback) return await Hit(fallback);
             var winner = LyricsAdoptionPolicy.Adopt(
-                candidates.Select(candidate => (order[candidate.Index], candidate.Result.MatchScore)).ToArray(),
+                eligible.Select(candidate => (order[candidate.Index], candidate.Result.MatchScore)).ToArray(),
                 preferred, order);
             if (winner is not null)
-                return Hit(candidates.First(candidate => order[candidate.Index] == winner).Result);
+                return await Hit(eligible.First(candidate => order[candidate.Index] == winner).Result);
 
             AppLogService.Current?.Info("Lyrics",
                 $"全部来源未命中 / no source hit ({Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds:0} ms): " +
@@ -167,8 +208,19 @@ public sealed class LyricsService
             lookup.Cancel();
         }
 
+        async Task<LyricsResult?> TryUnisonAsync()
+        {
+            if (lastResort is null) return null;
+            var budget = _totalBudget == DefaultTotalBudget ? TimeSpan.FromSeconds(5) : _perSourceBudget;
+            var result = await TryProviderAsync(lastResort, request, budget, cancellationToken).ConfigureAwait(false);
+            if (result is not null)
+                AppLogService.Current?.Info("Lyrics", $"Unison fallback hit ({result.Document.SyncType}, {result.Document.Lines.Count} lines)");
+            return result;
+        }
+
         bool IsImmediate(int index, LyricsResult result)
         {
+            if (result.Document.SyncType == LyricsSyncType.Unsynced) return false;
             if (index == nativeIndex)
                 return (!LyricsAdoptionPolicy.NativeRequiresPerfectSearchMatch(preferred) || result.MatchScore == 100) &&
                     (!checkNativeWords || result.Document.SyncType != LyricsSyncType.LineSynced);
@@ -179,23 +231,51 @@ public sealed class LyricsService
 
         Task<LyricsResult?> Query(int index)
         {
+            if (queried.TryGetValue(index, out var cachedQuery)) return cachedQuery;
             var remaining = _totalBudget - Stopwatch.GetElapsedTime(startedAt);
             // A cold LRCLIB connection can outlast a domestic source. Only use spare total
             // time when the normal search would otherwise return nothing. Respect custom budgets.
             var budget = providers[index] is LrclibLyricsProvider && _perSourceBudget == DefaultPerSourceBudget
                 ? remaining : _perSourceBudget;
-            return remaining > TimeSpan.Zero
+            return queried[index] = remaining > TimeSpan.Zero
                 ? TryProviderAsync(providers[index], request, remaining < budget ? remaining : budget, lookup.Token)
                 : Task.FromResult<LyricsResult?>(null);
         }
 
-        LyricsResult Hit(LyricsResult result)
+        async Task<LyricsResult> Hit(LyricsResult result)
         {
             cancellationToken.ThrowIfCancellationRequested();
             AppLogService.Current?.Info("Lyrics",
                 $"取词命中 / hit: {result.Source} {result.Document.SourceFormat}/{result.Document.SyncType} " +
                 $"lines={result.Document.Lines.Count} ({Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds:0} ms) score={result.MatchScore}");
-            return result;
+            if (!NativeMediaTransport.IsAppleMusic(request.SourceAppId) ||
+                !settings.TraditionalChineseTranslations || !AppleLyricTranslationMerge.NeedsChinese(result.Document))
+                return result;
+            onPlayableLyrics?.Invoke(result);
+            var remaining = _totalBudget - Stopwatch.GetElapsedTime(startedAt);
+            if (remaining <= TimeSpan.Zero) return result;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lookup.Token);
+            deadline.CancelAfter(remaining < TimeSpan.FromSeconds(4) ? remaining : TimeSpan.FromSeconds(4));
+            var alternatives = Enumerable.Range(0, providers.Length)
+                .Where(i => order[i] != result.Source && order[i] != LyricsSourceCatalog.Lrclib)
+                .Select(Query).ToList();
+            var best = result.Document;
+            try
+            {
+                while (alternatives.Count > 0)
+                {
+                    var task = await Task.WhenAny(alternatives).WaitAsync(deadline.Token).ConfigureAwait(false);
+                    alternatives.Remove(task);
+                    var other = await task.ConfigureAwait(false);
+                    if (other is not null && other.MatchScore >= 70)
+                        best = AppleLyricTranslationMerge.AddMissing(best, other.Document);
+                    if (!AppleLyricTranslationMerge.NeedsChinese(best)) break;
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+            cancellationToken.ThrowIfCancellationRequested();
+            AppLogService.Current?.Info("Lyrics", $"Chinese translation lines: {AppleLyricTranslationMerge.CountChinese(best)} for {request.Title}");
+            return ReferenceEquals(best, result.Document) ? result : result with { Document = best };
         }
     }
 
@@ -208,7 +288,16 @@ public sealed class LyricsService
         try
         {
             task = provider.GetLyricsAsync(request, attempt.Token);
-            return await task.WaitAsync(attempt.Token).ConfigureAwait(false);
+            var result = await task.WaitAsync(attempt.Token).ConfigureAwait(false);
+            if (result is not null && NativeMediaTransport.IsAppleMusic(request.SourceAppId) &&
+                result.Document.SyncType is LyricsSyncType.Unsynced or LyricsSyncType.Unknown)
+                return null;
+            if (result is not null && (!JapaneseOriginalLyricsPolicy.Accepts(request, result) || !ChineseOriginalLyricsPolicy.Accepts(request, result)))
+            {
+                AppLogService.Current?.Info("Lyrics", $"Rejected {provider.SourceName} lyrics in the wrong original language for {request.Title}");
+                return null;
+            }
+            return result;
         }
         catch (OperationCanceledException)
         {

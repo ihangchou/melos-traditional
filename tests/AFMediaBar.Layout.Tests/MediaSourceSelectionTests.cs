@@ -25,7 +25,7 @@ public sealed class MediaSourceSelectionTests
         var service = Shell<MediaSessionService>();
         Set(selection, "_timer", new DispatcherTimer());
         Set(service, "_selection", selection);
-        Set(service, "_standaloneSelection", new StandaloneMediaSelection());
+        Set(service, "_standaloneSelection", new StandaloneMediaSelection()); Set(service, "_appleScrubber", new AppleMusicScrubber());
         Set(service, "_dispatcher", Dispatcher.CurrentDispatcher);
         Set(service, "_pendingRefresh", 2); // Leave the catalog refresh queued. No system catalog runs in this test.
         return service;

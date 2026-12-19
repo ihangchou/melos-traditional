@@ -187,7 +187,64 @@ public sealed class ApplicationVolumeService
         }
     }
 
-    private void ForEachSession(Action<uint, string, string?, string?, string?, AudioSessionState, float, bool, ISimpleAudioVolume> visitor)
+    // Process loopback can include every stream in a process. Reject ambiguous
+    // or muted routes rather than treating a possibly inaudible stream as music.
+    internal uint GetAudibleAppleMusicProcess()
+    {
+        lock (_gate)
+        {
+            uint pid = 0;
+            int routes = 0;
+            bool audible = false;
+            ForEachSession((id, name, _, _, _, state, level, muted, _) =>
+            {
+                if (state != AudioSessionState.Active ||
+                    !(string.Equals(name, "AppleMusic", StringComparison.OrdinalIgnoreCase) ||
+                      string.Equals(name, "AMPLibraryAgent", StringComparison.OrdinalIgnoreCase)) ||
+                    !SongWaveformCapture.IsAppleMusicProcess(id))
+                    return;
+
+                routes++;
+                pid = id;
+                audible = !muted && level > 0;
+            }, requireAudibleEndpoint: true);
+            return routes == 1 && audible ? pid : 0;
+        }
+    }
+
+    private static bool IsEndpointAudible(IMMDevice device)
+    {
+        object? endpoint = null;
+        try
+        {
+            var id = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A");
+            return device.Activate(ref id, ClsCtx.All, nint.Zero, out endpoint) >= 0 &&
+                endpoint is IAudioEndpointVolume volume && volume.GetMute(out bool muted) >= 0 && !muted &&
+                volume.GetMasterVolumeLevelScalar(out float level) >= 0 && level > 0;
+        }
+        finally { Release(endpoint); }
+    }
+
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume
+    {
+        [PreserveSig] int RegisterControlChangeNotify(nint callback);
+        [PreserveSig] int UnregisterControlChangeNotify(nint callback);
+        [PreserveSig] int GetChannelCount(out uint channels);
+        [PreserveSig] int SetMasterVolumeLevel(float level, nint context);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, nint context);
+        [PreserveSig] int GetMasterVolumeLevel(out float level);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(uint channel, float level, nint context);
+        [PreserveSig] int SetChannelVolumeLevelScalar(uint channel, float level, nint context);
+        [PreserveSig] int GetChannelVolumeLevel(uint channel, out float level);
+        [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool muted, nint context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
+    }
+
+    private void ForEachSession(Action<uint, string, string?, string?, string?, AudioSessionState, float, bool, ISimpleAudioVolume> visitor,
+        bool requireAudibleEndpoint = false)
     {
         object? enumeratorObject = null;
         IMMDeviceCollection? devices = null;
@@ -206,7 +263,13 @@ public sealed class ApplicationVolumeService
                 try
                 {
                     Marshal.ThrowExceptionForHR(devices.Item(deviceIndex, out device));
-                    ForEachSessionOnDevice(device, visitor);
+                    if (requireAudibleEndpoint)
+                    {
+                        bool endpointAudible = IsEndpointAudible(device);
+                        ForEachSessionOnDevice(device, (id, name, path, display, icon, state, level, muted, volume) =>
+                            visitor(id, name, path, display, icon, state, level, muted || !endpointAudible, volume));
+                    }
+                    else ForEachSessionOnDevice(device, visitor);
                 }
                 catch (COMException)
                 {

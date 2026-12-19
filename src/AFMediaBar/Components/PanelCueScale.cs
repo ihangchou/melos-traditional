@@ -21,6 +21,8 @@ public sealed class PanelCueScale : Control
 
     /// <summary>音量用递增刻度。 / Use ascending ticks for volume.</summary>
     public bool IsVolume { get; init; }
+    public static readonly DependencyProperty IsScrubbingProperty=DependencyProperty.Register(nameof(IsScrubbing),typeof(bool),typeof(PanelCueScale),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.AffectsRender));
+    public bool IsScrubbing{get=>(bool)GetValue(IsScrubbingProperty);set=>SetValue(IsScrubbingProperty,value);}
 
     /// <inheritdoc/>
     protected override void OnRender(DrawingContext dc)
@@ -42,17 +44,11 @@ public sealed class PanelCueScale : Control
         }
         else
         {
-            // A symmetric scale around the actual target, independent of audio capture.
-            double center = 1 + (w - 2) * progress;
-            for (int i = -14; i <= 14; i++)
-            {
-                double x = center + i * 3;
-                if (x < 0.8 || x > w - 0.8) continue;
-                double weight = 1 - Math.Abs(i) / 15.0;
-                dc.PushOpacity(weight);
-                Tick(x, i == 0 ? 1.6 : 1, i == 0 ? 13 : 3 + (i % 3 == 0 ? 7 : 4) * weight);
-                dc.Pop();
-            }
+            // Native-style preview thumb: a single round cue aligned to the target.
+            // The slider continues to own the hover expansion, seeking and time preview.
+            double radius = Math.Min(IsScrubbing?4.2:3.1,Math.Min(w,h)/2);
+            double center = radius + (w - 2 * radius) * progress;
+            dc.DrawEllipse(Foreground,null,new Point(center,h/2),radius,radius);
         }
 
         void Tick(double x, double width, double height) =>

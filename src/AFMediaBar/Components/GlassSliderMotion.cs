@@ -12,6 +12,12 @@ public static class GlassSliderMotion
 {
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(
         "Enabled", typeof(bool), typeof(GlassSliderMotion), new PropertyMetadata(false, OnEnabledChanged));
+        public static readonly DependencyProperty NativeScrubFeedbackProperty = DependencyProperty.RegisterAttached(
+        "NativeScrubFeedback",typeof(bool),typeof(GlassSliderMotion),new PropertyMetadata(false));
+    public static bool GetNativeScrubFeedback(DependencyObject target)=>(bool)target.GetValue(NativeScrubFeedbackProperty);
+    public static void SetNativeScrubFeedback(DependencyObject target,bool value)=>target.SetValue(NativeScrubFeedbackProperty,value);
+    // A 3.6 DIP rail grows to 7 DIP on capture, without moving its endpoints or changing the track's hit testing.
+    internal static double NativeRailScale(bool enabled,bool hovered,bool dragging)=>!enabled?1:dragging?7d/3.6:hovered?1.12:1;
     private static readonly ConditionalWeakTable<Slider, Interaction> Interactions = new();
     public static bool GetEnabled(DependencyObject target) => (bool)target.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
@@ -26,6 +32,8 @@ public static class GlassSliderMotion
     internal static void SetVisualState(Slider slider, bool hovered, bool dragging, bool animate)
     {
         slider.ApplyTemplate();
+        if(slider.Template is null) return;
+        bool native=GetNativeScrubFeedback(slider);
         var motion = MotionPolicy.ResolveCurrent();
         double strength = GlassControlMotion.GetMotionStrength(slider);
         bool active = slider.IsEnabled && (hovered || dragging || slider.IsKeyboardFocusWithin);
@@ -36,14 +44,15 @@ public static class GlassSliderMotion
             if (rail.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
                 rail.RenderTransform = scale = new ScaleTransform();
             GlassControlMotion.Animate(scale, ScaleTransform.ScaleYProperty,
-                active && motion.UseDecorativeEffects ? 1 + (dragging ? 0.75 : 0.50) * strength : 1, duration, transitions);
+                native ? NativeRailScale(slider.IsEnabled,hovered,dragging)
+                    : active && motion.UseDecorativeEffects ? 1 + (dragging ? 0.75 : 0.50) * strength : 1, duration, transitions);
         }
         if (slider.Template.FindName("ProgressOuterGlow", slider) is UIElement outerGlow)
             GlassControlMotion.Animate(outerGlow, UIElement.OpacityProperty,
-                !motion.UseDecorativeEffects ? 0.24 : (dragging ? 0.78 : active ? 0.60 : 0.36) * strength, duration, transitions);
+                native ? 0 : !motion.UseDecorativeEffects ? 0.24 : (dragging ? 0.78 : active ? 0.60 : 0.36) * strength, duration, transitions);
         if (slider.Template.FindName("TrackLight", slider) is UIElement light)
             GlassControlMotion.Animate(light, UIElement.OpacityProperty,
-                !motion.UseDecorativeEffects ? 0 : (dragging ? 0.32 : active ? 0.20 : 0.08) * strength, duration, transitions);
+                native ? 0 : !motion.UseDecorativeEffects ? 0 : (dragging ? 0.32 : active ? 0.20 : 0.08) * strength, duration, transitions);
         if (slider.Template.FindName("HoverPreviewBar", slider) is UIElement preview)
             GlassControlMotion.Animate(preview, UIElement.OpacityProperty,
                 slider.IsEnabled && hovered && !dragging ? 1 : 0, duration, transitions);
@@ -52,7 +61,7 @@ public static class GlassSliderMotion
             thumb.ApplyTemplate();
             if (thumb.Template.FindName("ThumbSurface", thumb) is FrameworkElement surface)
             {
-                GlassControlMotion.Animate(surface, UIElement.OpacityProperty, active ? 1 : 0, duration, transitions);
+                GlassControlMotion.Animate(surface, UIElement.OpacityProperty, active && (!native || (!hovered && !dragging && slider.IsKeyboardFocusWithin)) ? 1 : 0, duration, transitions);
                 if (thumb.Template.FindName("ThumbHead", thumb) is FrameworkElement head)
                 {
                     if (head.RenderTransform is not ScaleTransform headScale || headScale.IsFrozen)

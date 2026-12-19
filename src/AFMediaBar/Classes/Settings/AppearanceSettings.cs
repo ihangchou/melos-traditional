@@ -72,7 +72,8 @@ public enum CjkFontPreset
 
     /// <summary>随程序打包的 Noto Sans SC 子集（OFL）：紧凑现代，400/500/700 三档真实字重。
     /// Bundled Noto Sans SC subset (OFL): compact and modern, with real 400/500/700 weights.</summary>
-    NotoSansSc = 7
+    NotoSansSc = 7,
+    NotoSansTc = 8
 }
 
 /// <summary>
@@ -308,6 +309,7 @@ public readonly record struct AppearanceSettings(
         };
         var cjk = CjkFont switch
         {
+            CjkFontPreset.NotoSansTc => "Noto Sans TC, Microsoft JhengHei UI",
             CjkFontPreset.MicrosoftYaHei => "Microsoft YaHei UI",
             CjkFontPreset.DengXian => "DengXian",
             CjkFontPreset.SimSun => "SimSun",
@@ -371,6 +373,7 @@ public readonly record struct AppearanceSettings(
 
         var chosenCjk = CjkFont switch
         {
+            CjkFontPreset.NotoSansTc => "Noto Sans TC, Microsoft JhengHei UI",
             CjkFontPreset.MicrosoftYaHei => "Microsoft YaHei UI",
             CjkFontPreset.DengXian => "DengXian",
             CjkFontPreset.SimSun => "SimSun",
@@ -427,6 +430,7 @@ public readonly record struct AppearanceSettings(
 
         return CjkFont switch
         {
+            CjkFontPreset.NotoSansTc => "\"Noto Sans TC\", \"Microsoft JhengHei UI\"",
             CjkFontPreset.MicrosoftYaHei => "\"Microsoft YaHei UI\", \"Microsoft YaHei\"",
             CjkFontPreset.DengXian => "\"DengXian\"",
             CjkFontPreset.SimSun => "\"SimSun\"",
@@ -452,9 +456,9 @@ public readonly record struct AppearanceSettings(
             return string.Empty;
 
         var parts = new List<string>(6);
-        if (!string.IsNullOrEmpty(customLatin)) parts.Add(customLatin);
+        parts.Add(!string.IsNullOrEmpty(customLatin) ? customLatin : "\"Inter\"");
         if (!string.IsNullOrEmpty(customCjk)) parts.Add(customCjk);
-        parts.Add("\"Inter\"");
+        if (!string.IsNullOrEmpty(customLatin)) parts.Add("\"Inter\"");
         parts.Add("\"Noto Sans SC\"");
         parts.Add("\"Segoe UI\"");
         parts.Add("sans-serif");

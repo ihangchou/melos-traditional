@@ -28,6 +28,7 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
     private const int ArtworkCacheCapacity = 4;
     private static readonly TimeSpan OnlineArtworkMissCooldown = TimeSpan.FromSeconds(15);
 
+    private readonly VerifiedAppleArtworkCache _verifiedAppleArtwork = new();
     private readonly LyricsService _lyricsService;
     private readonly OnlineArtworkService _onlineArtworkService;
     private readonly LyricsCache _lyricsCache = new();
@@ -36,7 +37,9 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
     private readonly Dictionary<string, DateTimeOffset> _onlineArtworkMissUntil = new(StringComparer.Ordinal);
     private CancellationTokenSource? _lyricsLookup;
     private CancellationTokenSource? _onlineArtworkLookup;
+    private readonly object _smtcArtworkStateGate = new();
     private CancellationTokenSource? _smtcArtworkLookup;
+    private GlobalSystemMediaTransportControlsSessionMediaProperties? _lastAppleArtworkAttempt;
     private GlobalSystemMediaTransportControlsSessionMediaProperties? _loadingArtworkProperties;
     private string? _lastSmtcArtworkIdentity;
     private string? _lastSmtcAlbumTitle;
@@ -48,6 +51,10 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
     private string? _selectedLyricsKey;
     internal QQMusicTrackTimeline QQTimeline { get; } = new();
     private readonly AppleMusicTimeline _appleMusicTimeline = new();
+    private readonly AppleMusicTrackHandover _appleHandover = new();
+    private string? _lastDisplayedAppleAlbum;
+    private ImageSource? _lastDisplayedAppleArtwork;
+    private ImageSource? _outgoingAppleArtwork;
 
     /// <summary>
     /// 缓存代次：设置变化清空缓存时自增，让仍在飞行中的取词结果写不回来（否则它会把按旧设置取到的歌词塞进新缓存）。
@@ -97,6 +104,7 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
         _lyricsCache.Clear();
         _lyricsCacheGeneration++;
         ClearOnlineArtworkCache();
+
         ClearSmtcArtwork();
 
         // 封面缩略图与主色缓存也归本构建器管：它们是本类在构建快照时填进去的（见 Build），因此也由本类丢弃，
@@ -187,6 +195,9 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
             CancelOnlineArtworkLookup();
             QQTimeline.Select(null, string.Empty, string.Empty);
             _appleMusicTimeline.Reset();
+            _appleHandover.Reset();
+            _lastDisplayedAppleAlbum = null;
+            _lastDisplayedAppleArtwork = _outgoingAppleArtwork = null;
             return MediaSnapshot.Disconnected;
         }
 
@@ -239,7 +250,7 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
             updatedAt = timeline?.UpdatedAt ?? default;
         }
         var effectiveAlbumTitle = isQQMusic ? QQTimeline.Album :
-            ResolveEffectiveAlbumTitle(sourceId, songInfo.AlbumTitle, songInfo.AlbumArtist);
+            ResolveEffectiveAlbumTitle(sourceId, songInfo.AlbumTitle, songInfo.AlbumArtist, artist);
         int? qqRecordingVersion = isQQMusic ? QQTimeline.RecordingVersion : null;
         var cacheId = isQQMusic ? QQTimeline.RecordingCacheKey(session.Id) : session.Id;
         var normalized = TrackMetadataNormalizer.NormalizeForEnrichment(title, artist, sourceId, effectiveAlbumTitle);
@@ -247,48 +258,88 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
         var enrichmentArtist = normalized.Artist;
         var smtcArtworkIdentity = BuildSmtcTrackIdentity(session.Id, title, artist, qqRecordingVersion);
         var smtcAlbumTitle = effectiveAlbumTitle;
-        var sameArtworkIdentity = string.Equals(_lastSmtcArtworkIdentity, smtcArtworkIdentity, StringComparison.Ordinal);
-        var albumTitleChanged = !string.Equals(_lastSmtcAlbumTitle, smtcAlbumTitle, StringComparison.Ordinal);
-        if (!sameArtworkIdentity)
+        bool appleMusic = NativeMediaTransport.IsAppleMusic(sourceId);
+        var isAppleTrack = appleMusic && !string.IsNullOrWhiteSpace(enrichmentArtist) &&
+            !string.IsNullOrWhiteSpace(title) && !string.Equals(title.Trim(), "Connecting.", StringComparison.OrdinalIgnoreCase);
+        bool awaitingAppleTimeline = appleMusic && (!isAppleTrack ||
+            _appleHandover.ShouldWait(smtcArtworkIdentity, smtcAlbumTitle, position, duration, updatedAt, DateTimeOffset.UtcNow));
+        if (awaitingAppleTimeline)
         {
-            CancelOnlineArtworkLookup();
-            ClearSmtcArtwork();
-            _lastSmtcArtworkIdentity = smtcArtworkIdentity;
+            position = duration = 0;
+            updatedAt = default;
         }
-        _lastSmtcAlbumTitle = smtcAlbumTitle;
-
-        if ((refreshArtwork || !sameArtworkIdentity || albumTitleChanged) &&
-            (_smtcArtworkLookup is null || !ReferenceEquals(_loadingArtworkProperties, songInfo)))
+        if (isAppleTrack && !string.IsNullOrWhiteSpace(smtcAlbumTitle))
         {
-            CancelSmtcArtworkRead();
-            if (songInfo.Thumbnail is { } thumbnail)
-            {
-                var lookup = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                _smtcArtworkLookup = lookup;
-                _loadingArtworkProperties = songInfo;
-                _ = LoadSmtcArtworkAsync(thumbnail, lookup);
-            }
-            else
-            {
-                // 同首歌中途若播放器二次推送了不带缩略图的 SMTC 属性，保留已解码封面，避免闪一下后回落默认唱片。
-                // When the player re-publishes SMTC properties without a thumbnail mid-track, keep the decoded artwork instead of flashing back to the placeholder disc.
-                _lastSmtcArtwork = SelectRetainedArtworkAfterEmptyRefresh(_lastSmtcArtwork, sameArtworkIdentity);
-            }
+            if (AppleArtworkEditionChanged(_lastDisplayedAppleAlbum, smtcAlbumTitle))
+                _outgoingAppleArtwork = _lastDisplayedAppleArtwork;
+            _lastDisplayedAppleAlbum = smtcAlbumTitle;
         }
+        var verifiedApple = isAppleTrack
+            ? _verifiedAppleArtwork.Get(enrichmentArtist, smtcAlbumTitle, enrichmentTitle, () => EnrichmentCompleted?.Invoke()) : null;
+        ImageSource? artwork;
+        bool nativeArtworkPending;
+        lock (_smtcArtworkStateGate)
+        {
+            var sameArtworkIdentity = string.Equals(_lastSmtcArtworkIdentity, smtcArtworkIdentity, StringComparison.Ordinal);
+            var albumTitleChanged = !string.Equals(_lastSmtcAlbumTitle, smtcAlbumTitle, StringComparison.Ordinal);
+            // A recording can appear under multiple albums. Never retain an earlier edition's
+            // thumbnail when the native Apple Music metadata identifies a different edition.
+            bool appleEditionChanged = appleMusic && AppleArtworkEditionChanged(_lastSmtcAlbumTitle, smtcAlbumTitle);
+            if (!sameArtworkIdentity || appleEditionChanged)
+            {
+                CancelOnlineArtworkLookup();
+                ClearSmtcArtwork();
+                _lastSmtcArtworkIdentity = smtcArtworkIdentity;
+                sameArtworkIdentity = false;
+            }
+            if (!appleMusic || !string.IsNullOrWhiteSpace(smtcAlbumTitle))
+                _lastSmtcAlbumTitle = smtcAlbumTitle;
 
-        var artwork = _lastSmtcArtwork;
-        if ((artwork is null || OnlineArtworkService.NeedsResolutionUpgrade(artwork, ArtworkLoader.ResolveDecodePixelWidth())) &&
-            _smtcArtworkLookup is null &&
-            !string.IsNullOrWhiteSpace(enrichmentTitle))
+            // Apple Music often emits "Connecting." or zero-length metadata during a song
+            // handover. Do not bind artwork during that provisional publication.
+            bool confirmedApple = !appleMusic || (isAppleTrack && !awaitingAppleTimeline && duration > 0);
+            bool needsAppleInitialRead = appleMusic &&
+                (_lastSmtcArtwork is null || AppleMusicTrackHandover.IsOutgoingArtwork(_lastSmtcArtwork, _outgoingAppleArtwork)) &&
+                _smtcArtworkLookup is null && !ReferenceEquals(_lastAppleArtworkAttempt, songInfo);
+            if (confirmedApple && (refreshArtwork || !sameArtworkIdentity || albumTitleChanged || needsAppleInitialRead) &&
+                (_smtcArtworkLookup is null || (!appleMusic && !ReferenceEquals(_loadingArtworkProperties, songInfo))))
+            {
+                CancelSmtcArtworkRead();
+                if (songInfo.Thumbnail is { } thumbnail)
+                {
+                    var lookup = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                    _smtcArtworkLookup = lookup;
+                    _loadingArtworkProperties = songInfo;
+                    if (appleMusic) _lastAppleArtworkAttempt = songInfo;
+                    _ = LoadSmtcArtworkAsync(thumbnail, lookup, appleMusic);
+                }
+                else
+                {
+                    _lastSmtcArtwork = SelectRetainedArtworkAfterEmptyRefresh(_lastSmtcArtwork, sameArtworkIdentity);
+                }
+            }
+            var currentNativeArtwork=awaitingAppleTimeline && appleMusic ? null : _lastSmtcArtwork;
+            if (appleMusic && currentNativeArtwork is not null &&
+                AppleMusicTrackHandover.IsOutgoingArtwork(currentNativeArtwork, _outgoingAppleArtwork))
+                currentNativeArtwork=null;
+            artwork=appleMusic ? VerifiedAppleArtworkCache.ChooseSharper(currentNativeArtwork,verifiedApple) : currentNativeArtwork;
+            if (isAppleTrack && artwork is not null)
+                _lastDisplayedAppleArtwork = artwork;
+            nativeArtworkPending = _smtcArtworkLookup is not null;
+        }
+        if (appleMusic && artwork is not null && ArtworkLoader.TryGetThumbnailHash(artwork,out var verifiedHash))
+            ArtworkLoader.SetCurrentHash(verifiedHash);
+        // The native Apple Music thumbnail is the current recording's authoritative
+        // artwork. A fuzzy online title/album search may substitute a different edition.
+        if (!appleMusic &&
+            (artwork is null || OnlineArtworkService.NeedsResolutionUpgrade(artwork, ArtworkLoader.ResolveDecodePixelWidth())) &&
+            !nativeArtworkPending && !string.IsNullOrWhiteSpace(enrichmentTitle))
         {
             var artworkKey = BuildArtworkKey(cacheId, enrichmentTitle, enrichmentArtist);
-            artwork = GetOnlineArtwork(
-                artworkKey,
-                enrichmentTitle,
-                enrichmentArtist,
+            artwork = GetOnlineArtwork(artworkKey, enrichmentTitle, enrichmentArtist,
                 string.IsNullOrEmpty(effectiveAlbumTitle) ? songInfo.AlbumTitle : effectiveAlbumTitle) ?? artwork;
         }
-        var lyrics = GetLyrics(cacheId, sourceId, enrichmentTitle, enrichmentArtist, effectiveAlbumTitle,
+        var lyrics = awaitingAppleTimeline ? null : GetLyrics(cacheId, sourceId, enrichmentTitle, enrichmentArtist, effectiveAlbumTitle,
             position, duration, isQQMusic && QQTimeline.WaitingForTrack);
 
         var snapshot = new MediaSnapshot(
@@ -317,6 +368,8 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
         {
             IsPlaybackChanging = playbackInfo.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Changing,
             QQRecordingVersion = qqRecordingVersion,
+            AppleAlbumTitle = isAppleTrack ? effectiveAlbumTitle : null,
+            AppleAlbumArtist = isAppleTrack ? enrichmentArtist : null,
             QQAlbumTitle = isQQMusic ? effectiveAlbumTitle : null,
             QQTrackNumber = isQQMusic ? QQTimeline.TrackNumber : 0
         };
@@ -331,13 +384,23 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
     /// <c>AlbumTitle</c> empty and places a guillemet-wrapped album name (<c>《...》</c>) in <c>AlbumArtist</c>,
     /// unwraps it as the fallback album title.
     /// </summary>
-    internal static string ResolveEffectiveAlbumTitle(string sourceId, string? albumTitle, string? albumArtist)
+    internal static string ResolveEffectiveAlbumTitle(string sourceId, string? albumTitle, string? albumArtist, string? nativeArtist = null)
     {
         if (!string.IsNullOrWhiteSpace(albumTitle))
         {
             return albumTitle;
         }
 
+        if (NativeMediaTransport.IsAppleMusic(sourceId))
+        {
+            var subtitle = !string.IsNullOrWhiteSpace(albumArtist) && albumArtist.Contains(" - ") ? albumArtist.Trim() : nativeArtist?.Trim() ?? albumArtist?.Trim() ?? "";
+            foreach (var divider in new[] { " \u2014 ", " \u2013 ", " - " })
+            {
+                var index = subtitle.IndexOf(divider, StringComparison.Ordinal);
+                if (index > 0 && index + divider.Length < subtitle.Length)
+                    return subtitle[(index + divider.Length)..].Trim();
+            }
+        }
         if (!KugouClientControls.IsSource(sourceId) || string.IsNullOrWhiteSpace(albumArtist))
         {
             return string.Empty;
@@ -359,6 +422,13 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
         qqRecordingVersion is { } version ? $"{sessionId}\u001f{title}\u001f{artist}\u001f{version}" :
             $"{sessionId}\u001f{title}\u001f{artist}";
 
+    internal static bool AppleArtworkMetadataReady(string? title,string? artist,double duration) =>
+        !string.IsNullOrWhiteSpace(title) && !string.IsNullOrWhiteSpace(artist) &&
+        !string.Equals(title.Trim(),"Connecting.",StringComparison.OrdinalIgnoreCase) && double.IsFinite(duration) && duration>0;
+    internal static bool AppleArtworkEditionChanged(string? previous,string? current) =>
+        !string.IsNullOrWhiteSpace(previous) && !string.IsNullOrWhiteSpace(current) &&
+        !string.Equals(previous.Trim(),current.Trim(),StringComparison.OrdinalIgnoreCase);
+
     internal static ImageSource? SelectRetainedArtworkAfterEmptyRefresh(ImageSource? existingArtwork, bool sameTrack) =>
         sameTrack ? existingArtwork : null;
 
@@ -367,10 +437,14 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
 
     private void ClearSmtcArtwork()
     {
-        CancelSmtcArtworkRead();
-        _lastSmtcArtworkIdentity = null;
-        _lastSmtcAlbumTitle = null;
-        _lastSmtcArtwork = null;
+        lock (_smtcArtworkStateGate)
+        {
+            CancelSmtcArtworkRead();
+            _lastSmtcArtworkIdentity = null;
+            _lastSmtcAlbumTitle = null;
+            _lastSmtcArtwork = null;
+            _lastAppleArtworkAttempt = null;
+        }
     }
 
     private void CancelSmtcArtworkRead()
@@ -441,7 +515,7 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
     }
 
     private async Task LoadSmtcArtworkAsync(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail,
-        CancellationTokenSource lookup)
+        CancellationTokenSource lookup, bool appleMusic)
     {
         var token = lookup.Token;
         try
@@ -449,9 +523,12 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
             var (image, hash) = await RunSerializedThumbnailReadAsync(
                 _smtcArtworkGate,
                 lookup,
-                ct => ArtworkLoader.ReadThumbnailAsync(thumbnail, ct));
-            if (_smtcArtworkLookup != lookup || token.IsCancellationRequested) return;
-            _lastSmtcArtwork = SelectRetainedArtworkAfterDecode(_lastSmtcArtwork, image);
+                ct => ArtworkLoader.ReadThumbnailAsync(thumbnail,ct,appleMusic ? VerifiedAppleArtworkCache.NativeDecodeCap : 0));
+            lock (_smtcArtworkStateGate)
+            {
+                if (_smtcArtworkLookup != lookup || token.IsCancellationRequested) return;
+                _lastSmtcArtwork = SelectRetainedArtworkAfterDecode(_lastSmtcArtwork, image);
+            }
             if (image is not null && hash != 0)
             {
                 ArtworkLoader.SetCurrentHash(hash);
@@ -465,11 +542,15 @@ public sealed class MediaSnapshotBuilder : IMemoryPrunable, IPanelIdleMemoryPrun
         }
         finally
         {
-            var notify = _smtcArtworkLookup == lookup;
-            if (notify)
+            bool notify;
+            lock (_smtcArtworkStateGate)
             {
-                _smtcArtworkLookup = null;
-                _loadingArtworkProperties = null;
+                notify = _smtcArtworkLookup == lookup;
+                if (notify)
+                {
+                    _smtcArtworkLookup = null;
+                    _loadingArtworkProperties = null;
+                }
             }
             if (notify)
             {

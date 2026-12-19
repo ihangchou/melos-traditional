@@ -45,7 +45,7 @@ public partial class TaskbarFullPanelWindow
         !_panelLyricRows.InlineOutro && PanelPreferences.LyricDrumEnabled &&
         ResolvePanelMotion().UseDecorativeEffects &&
         !SystemParameters.HighContrast
-            ? Math.Clamp(PanelMotionStrength, 0.0, 1.0)
+            ? Math.Clamp(PanelMotionStrength, 0.0, 1.0) * .04
             : 0.0;
 
     private void InitializePanelLyricMotion()
@@ -168,12 +168,8 @@ public partial class TaskbarFullPanelWindow
 
     private static double ResolveRestingContextHostOpacity(double restAngleDegrees, double poseOpacity, double drumStrength)
     {
-        double absAngle = Math.Abs(restAngleDegrees);
-        if (drumStrength <= 0.01)
-            return absAngle >= 58.0 ? 0.0 : 0.64;
-        return absAngle >= 58.0
-            ? Math.Clamp(Math.Max(0.20, poseOpacity * 1.45), 0.18, 0.34)
-            : Math.Clamp(poseOpacity * 1.33, 0.58, 0.70);
+        if (drumStrength <= .01 && Math.Abs(restAngleDegrees) >= 58) return 0;
+        return PanelLyricReadability.ContextOpacity(restAngleDegrees);
     }
 
     private void ApplyRestingDrumGeometry()
@@ -213,7 +209,7 @@ public partial class TaskbarFullPanelWindow
 
     private void SyncDrumOpticalVisibility()
     {
-        bool drumActive = EffectiveDrumStrength > 0.01 && !SystemParameters.HighContrast;
+        bool drumActive = EffectiveDrumStrength > 0.20 && !SystemParameters.HighContrast;
         if (LyricLinesFadeHost is not null)
         {
             var desiredMask = drumActive ? TryFindResource(HasBilingualRows ? "BilingualDrumFadeMask" : "DrumCylinderFadeMask") as Brush : null;
@@ -295,6 +291,10 @@ public partial class TaskbarFullPanelWindow
         SettlePanelLyricTransition();
         PanelCurrentLyric.Text = text;
         ApplyContextLyricLines(rows, line);
+        var basis = TryFindResource("AppPlayerTextFontFamily") as System.Windows.Media.FontFamily ?? SystemFonts.MessageFontFamily;
+        var script = LocalizedLyricTypography.ScriptFor(text, _snapshot.Lyrics?.Document);
+        KineticLyricStage.SetCurrentValue(Components.KineticLyricPresenter.LyricFontFamilyProperty, LocalizedLyricTypography.For(basis, script));
+        KineticLyricStage.Language = System.Windows.Markup.XmlLanguage.GetLanguage(script == "ja" ? "ja-JP" : script == "ko" ? "ko-KR" : "zh-TW");
         KineticLyricStage.SetLine(text, isPlaceholder: line is null, timing: timingLine ?? line);
 
         if (!animate || line is null)
@@ -332,7 +332,7 @@ public partial class TaskbarFullPanelWindow
         double drumStrength = EffectiveDrumStrength;
         bool flatMode = drumStrength <= 0.01;
         double baseDuration = flatMode
-            ? 0.15
+            ? 0.23
             : previewEntry
                 ? 0.38 + 0.05 * strength
                 : smoothJump
@@ -490,8 +490,8 @@ public partial class TaskbarFullPanelWindow
                 ResolveRestingContextHostOpacity(LyricDrumProjectionPolicy.NextRestAngleDegrees, 0.64, 0.0), eased);
 
             if (PanelTranslationShift is not null)
-                PanelTranslationShift.Y = (forward ? 2.5 : -2.5) * remaining;
-            PanelTranslationLyric.Opacity = 0.58 + 0.26 * eased;
+                PanelTranslationShift.Y = 0;
+            PanelTranslationLyric.Opacity = 0.78 + 0.22 * eased;
             return;
         }
 
@@ -501,39 +501,26 @@ public partial class TaskbarFullPanelWindow
         // 3) Bilingual translation follows 50ms behind (+3.5 DIP -> 0, Opacity 0.22 -> 0.84) like an independent silk ribbon
         // 4) Next preview glides in with 30ms follow-through from lower horizon (+14 DIP -> 0, Opacity 0.08 -> rest)
         double nextFollowDelay = Math.Min(0.14, 0.030 / Math.Max(0.18, glide.Duration));
-        double subStaggerDelay = Math.Min(0.22, 0.050 / Math.Max(0.18, glide.Duration));
+        // Keep translations in phase with the currently sung line.
         double prevDelay = forward ? 0.00 : nextFollowDelay;
         double activeDelay = 0.00;
         double nextDelay = forward ? nextFollowDelay : 0.02;
         double next2Delay = forward ? Math.Min(0.18, nextFollowDelay * 1.65) : 0.00;
 
         double activeEase = EvaluateStaggeredDeceleration(clamped, activeDelay);
-        double activeRemaining = 1.0 - activeEase;
+
         double activeArcRemaining = LyricDrumProjectionPolicy.EvaluateArcRemaining(
             glide.Active.StartAngle, glide.Active.EndAngle, activeEase, drumStrength);
 
-        double activeScale = glide.PreviewEntry
-            ? Math.Max(0.70, glide.Active.Scale + (1.0 - glide.Active.Scale) * activeEase)
-            : LyricDrumProjectionPolicy.EvaluateFocalBloomScale(
-                clamped,
-                startScale: Math.Clamp(glide.Active.Scale, 0.84, 0.92),
-                crestOvershoot: 0.018 * PanelMotionStrength);
-
-        double activeAngle = glide.Active.EndAngle + (glide.Active.StartAngle - glide.Active.EndAngle) * activeRemaining;
-        var activeDrum = LyricDrumProjectionPolicy.Evaluate(activeAngle, drumStrength, allowBlur: false);
         if (ActiveLyricDrumScale is not null)
-        {
-            ActiveLyricDrumScale.ScaleX = activeDrum.ScaleX;
-            ActiveLyricDrumScale.ScaleY = activeDrum.ScaleY;
-        }
+            ActiveLyricDrumScale.ScaleX = ActiveLyricDrumScale.ScaleY = 1.0;
         if (ActiveLyricShift is not null)
         {
-            ActiveLyricShift.X = activeDrum.OffsetX;
-            ActiveLyricShift.Y = glide.Active.Y * activeArcRemaining;
+            ActiveLyricShift.X = 0;
+            ActiveLyricShift.Y = Math.Clamp(glide.Active.Y, -30, 30) * activeArcRemaining;
         }
-        double focusIllumination = Math.Clamp(glide.Active.Opacity + (1.0 - glide.Active.Opacity) * activeEase, 0.0, 1.0);
-        KineticLyricStage.SetFocus(glide.PreviewColor, activeScale, focusIllumination);
-
+        double focusIllumination = 0.72 + 0.28 * activeEase;
+        KineticLyricStage.SetFocus(glide.PreviewColor, 1.0, focusIllumination);
         if (glide.Departing is { } departing && PanelDepartingLyricHost is not null)
         {
             double departEase = EvaluateStaggeredDeceleration(clamped, 0);
@@ -569,11 +556,11 @@ public partial class TaskbarFullPanelWindow
             EvaluateStaggeredDeceleration(clamped, next2Delay));
 
         // Bilingual translation staggered 50ms silk-ribbon follow-through (+3.5 DIP -> 0, Opacity 0.22 -> 0.84).
-        double subEase = EvaluateStaggeredDeceleration(clamped, subStaggerDelay);
+        double subEase = activeEase;
         if (PanelTranslationShift is not null)
-            PanelTranslationShift.Y = (forward ? 3.5 : -3.5) * (1.0 - subEase);
-        double startSubOpacity = glide.CarriedActiveSubLyric ? 0.54 : 0.22;
-        PanelTranslationLyric.Opacity = startSubOpacity + (0.84 - startSubOpacity) * subEase;
+            PanelTranslationShift.Y = 0;
+        double startSubOpacity = glide.CarriedActiveSubLyric ? 0.82 : 0.72;
+        PanelTranslationLyric.Opacity = startSubOpacity + (1.0 - startSubOpacity) * subEase;
     }
 
     private static void ApplyFlatContextPose(
@@ -661,7 +648,7 @@ public partial class TaskbarFullPanelWindow
         }
         if (!glide.PreviewEntry && !EmphasizesNextLyric && _melodyMode != PanelMelodyStageMode.Outro)
         {
-            PanelTranslationLyric.Opacity = 0.84;
+            PanelTranslationLyric.Opacity = 1;
             if (PanelTranslationShift is not null) PanelTranslationShift.Y = 0;
         }
         ApplyRestingDrumGeometry();

@@ -6,7 +6,7 @@ using AFMediaBar.Classes.Services;
 namespace AFMediaBar.Components;
 
 /// <summary>HiFi 播放器的播放控制与收藏图标。 / Playback and favorite glyphs for the HiFi player.</summary>
-public enum HiFiTransportGlyph { Playback, Previous, Next, Repeat, Heart, Sequential, Shuffle, Radar, ShuffleAll, ShuffleOne, Once }
+public enum HiFiTransportGlyph { Playback, Previous, Next, Repeat, Heart, Sequential, Shuffle, Radar, ShuffleAll, ShuffleOne, Once, Star }
 
 /// <summary>
 /// The listening deck's original transport family. All glyphs share a fixed 24-unit
@@ -35,7 +35,7 @@ public sealed class HiFiTransportIcon : Control
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private static readonly Geometry Play = FrozenGeometry(
-        "M7,4.45 C7,3.15 8.25,2.45 9.35,3.13 L20.05,10.46 C21.18,11.2 21.18,12.8 20.05,13.54 L9.35,20.87 C8.25,21.55 7,20.85 7,19.55 Z");
+        "M6.25,4.65 C6.25,3.47 7.45,2.76 8.49,3.4 L20.02,10.47 C21.17,11.17 21.17,12.83 20.02,13.53 L8.49,20.6 C7.45,21.24 6.25,20.53 6.25,19.35 Z");
     private static readonly Geometry NextTriangle = FrozenGeometry(
         "M4.25,5.6 C4.25,4.45 5.35,3.85 6.3,4.48 L15.35,10.65 C16.33,11.3 16.33,12.7 15.35,13.35 L6.3,19.52 C5.35,20.15 4.25,19.55 4.25,18.4 Z");
     private static readonly Geometry RepeatArrows = FrozenGeometry(
@@ -49,6 +49,7 @@ public sealed class HiFiTransportIcon : Control
     private static readonly Geometry Radar = FrozenGeometry(
         "M20,10 A8.3,8.3 0 1 1 14,4 M16,12 A4,4 0 1 1 12,8 M12,12 L20,4");
     // Leave room for the rounded outline inside the shared 24-unit drawing viewport.
+    private static readonly Geometry Star = FrozenGeometry("M12,2.5 L14.85,8.65 21.5,9.5 16.55,14.05 17.8,20.7 12,17.4 6.2,20.7 7.45,14.05 2.5,9.5 9.15,8.65 Z");
     private static readonly Geometry Heart = FrozenGeometry(
         "M12,19.55 C10.15,18.1 4.55,14.15 4.1,10.25 C3.78,7.45 5.55,5.35 8.0,5.35 C9.65,5.35 11.0,6.15 12,7.5 C13.0,6.15 14.35,5.35 16.0,5.35 C18.45,5.35 20.22,7.45 19.9,10.25 C19.45,14.15 13.85,18.1 12,19.55 Z");
     private static readonly MatrixTransform Mirror = FrozenMirror();
@@ -139,7 +140,7 @@ public sealed class HiFiTransportIcon : Control
         if (scale <= 0) return;
         drawing.PushTransform(new MatrixTransform(scale, 0, 0, scale,
             (ActualWidth - 24 * scale) / 2, (ActualHeight - 24 * scale) / 2));
-        var pen = new Pen(Foreground, 1.85)
+        var pen = new Pen(Foreground, 1.95)
         {
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round,
@@ -158,8 +159,8 @@ public sealed class HiFiTransportIcon : Control
                 if (progress > 0)
                 {
                     drawing.PushOpacity(progress);
-                    drawing.DrawRoundedRectangle(Foreground, null, new Rect(4.8, 3.75, 4.8, 16.5), 1.1, 1.1);
-                    drawing.DrawRoundedRectangle(Foreground, null, new Rect(14.4, 3.75, 4.8, 16.5), 1.1, 1.1);
+                    drawing.DrawRoundedRectangle(Foreground, null, new Rect(5.2, 3.85, 4.65, 16.3), 1.45, 1.45);
+                    drawing.DrawRoundedRectangle(Foreground, null, new Rect(14.15, 3.85, 4.65, 16.3), 1.45, 1.45);
                     drawing.Pop();
                 }
                 break;
@@ -167,7 +168,7 @@ public sealed class HiFiTransportIcon : Control
             case HiFiTransportGlyph.Next:
                 if (Glyph == HiFiTransportGlyph.Previous) drawing.PushTransform(Mirror);
                 drawing.DrawGeometry(Foreground, null, NextTriangle);
-                drawing.DrawRoundedRectangle(Foreground, null, new Rect(18.5, 4.2, 2.35, 15.6), 1.175, 1.175);
+                drawing.DrawRoundedRectangle(Foreground, null, new Rect(18.35, 4.5, 2.55, 15), 1.27, 1.27);
                 if (Glyph == HiFiTransportGlyph.Previous) drawing.Pop();
                 break;
             case HiFiTransportGlyph.Repeat:
@@ -204,6 +205,10 @@ public sealed class HiFiTransportIcon : Control
                 break;
             case HiFiTransportGlyph.Radar:
                 drawing.DrawGeometry(null, pen, Radar);
+                break;
+            case HiFiTransportGlyph.Star:
+                if (HasVisibleFill(Fill)) drawing.DrawGeometry(Fill, null, Star);
+                else drawing.DrawGeometry(null, pen, Star);
                 break;
             case HiFiTransportGlyph.Heart:
                 // Filled hearts retain the same silhouette; outlines use the shared rounded pen.

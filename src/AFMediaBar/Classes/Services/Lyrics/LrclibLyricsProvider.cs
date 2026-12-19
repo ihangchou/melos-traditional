@@ -65,7 +65,7 @@ public sealed class LrclibLyricsProvider : ILyricsProvider
                 return default;
 
             if (item.Instrumental)
-                return (null, true);
+                return (null, !request.RequireJapaneseOriginal);
 
             return (CreateResult(request, item, TimelineScoreCeiling), false);
         }
@@ -177,6 +177,9 @@ public sealed class LrclibLyricsProvider : ILyricsProvider
         // Keep plain-text entries in the identity check: two recordings can have the same
         // title and artist even when only one has synced lyrics.
         var entries = items.Where(item => !string.IsNullOrWhiteSpace(item?.ArtistName))
+            .Where(item => !request.RequireJapaneseOriginal ||
+                (!item.Instrumental && JapaneseOriginalLyricsPolicy.HasJapaneseLines(
+                    (item.SyncedLyrics ?? "").Split('\n'))))
             .OrderByDescending(item => item.Instrumental || !string.IsNullOrWhiteSpace(item.SyncedLyrics))
             .Select(item => (Metadata: new LRCLIBSearchResult(item), Item: item)).ToArray();
         var match = LyricsSearch.SelectRecording(LyricsSearch.ToTrackMetadata(request),
@@ -196,7 +199,8 @@ public sealed class LrclibLyricsProvider : ILyricsProvider
     {
         var document = LyricsTextParser.Parse(item.SyncedLyrics, request: request,
             durationSeconds: request.DurationSeconds, filterInfoLines: request.FilterInfoLines);
-        return document.Lines.Count > 0
+        return document.Lines.Count > 0 && (!request.RequireJapaneseOriginal ||
+            JapaneseOriginalLyricsPolicy.HasJapaneseLines(document.Lines.Select(line => line.Text)))
             ? new LyricsResult(LyricsSourceCatalog.Lrclib, document, Math.Min(TimelineScoreCeiling, score))
                 { TimingKey = item.Id > 0 ? FormattableString.Invariant($"{LyricsSourceCatalog.Lrclib}:{item.Id}") : null }
             : null;

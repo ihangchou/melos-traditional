@@ -29,13 +29,13 @@
             <ScaleTransform x:Name="FlyoutScale" ScaleX="1" ScaleY="1" />
         </Grid.RenderTransform>
         <Border x:Name="FlyoutShadow"
-                CornerRadius="14"
+                CornerRadius="18"
                 Background="{DynamicResource AfSettingsCompactSurfaceBrush}"
                 Effect="{DynamicResource AfFlyoutShadowEffect}"
                 SnapsToDevicePixels="False"
                 IsHitTestVisible="False" />
         <Border x:Name="FlyoutRoot"
-                CornerRadius="14"
+                CornerRadius="18"
                 Style="{StaticResource AfPopupGlassBorder}"
                 Background="{DynamicResource AfSettingsCompactSurfaceBrush}"
                 SnapsToDevicePixels="False">

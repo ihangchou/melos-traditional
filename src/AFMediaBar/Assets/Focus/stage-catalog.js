@@ -16,6 +16,19 @@
     return cjkCount > 0 && cjkCount * 2 >= latinCount ? 'cjk' : 'latin';
   }
 
+  // Do not apply Chinese typography to Han-only lines inside a Japanese or Korean song.
+  const hasKanaOrHangul = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  function hasEastAsianSongContext(lines) {
+    return lines.some(line => hasKanaOrHangul.test(line.text || ''));
+  }
+
+  function isPredominantlyHan(text) {
+    if (!text || hasKanaOrHangul.test(text)) return false;
+    const han = (text.match(/\p{Script=Han}/gu) || []).length;
+    const letters = (text.match(/\p{Letter}/gu) || []).length;
+    return han > 0 && han * 5 >= letters * 4;
+  }
+
   const FONT_STACKS = {
     kai: '"Georgia","Cambria","KaiTi","STKaiti","Kaiti SC","Noto Serif SC","SimSun",serif',
     serif: '"Georgia","Cambria","Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif',
@@ -415,6 +428,8 @@
 
   window.focusCatalog = {
     classifyBilingualScript,
+    hasEastAsianSongContext,
+    isPredominantlyHan,
     FONT_STACKS,
     TEXTURE_NAMES,
     GRADFLOW_PRESETS,

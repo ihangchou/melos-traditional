@@ -14,17 +14,18 @@ internal sealed class AudioCapturePump(Action<int, AudioCapturePump.Frame> sampl
     internal const int Music = Energy + 1;
     internal const int Kinetic = Music + 1;
     internal const int Melody = Kinetic + 1;
+    internal const int Waveform = Melody + 1;
 
     internal sealed class Frame
     {
-        internal readonly float[] Bands = new float[Math.Max(PanelMelodyPolicy.MelodyBandCount, SpectrumComponentSettings.MaximumBandCount)];
+        internal readonly float[] Bands = new float[64];
         internal MusicBandSample Sample;
         internal long Tick;
         internal bool Available;
     }
 
     private readonly object _gate = new();
-    private readonly Frame?[] _published = new Frame[Melody + 1];
+    private readonly Frame?[] _published = new Frame[Waveform + 1];
     private Thread? _worker;
     private uint _requests;
     private bool _reset;

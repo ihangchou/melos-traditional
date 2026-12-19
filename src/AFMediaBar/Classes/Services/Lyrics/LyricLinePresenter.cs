@@ -1,4 +1,5 @@
 using AFMediaBar.Classes.Models;
+using AFMediaBar.Classes.Settings;
 
 namespace AFMediaBar.Classes.Services.Lyrics;
 
@@ -14,6 +15,7 @@ public sealed class LyricLinePresenter
 {
     private LyricDocument? _document;
     private int _lastIndex = -2;
+    private bool _lastTraditional;
 
     /// <summary>
     /// 根据歌词结果和播放位置计算呈现状态。
@@ -39,6 +41,7 @@ public sealed class LyricLinePresenter
         var sourceChanged = !ReferenceEquals(_document, document);
         if (sourceChanged)
         {
+            foreach (var lyric in document.Lines) LocalizedLyricTypography.RememberScript(lyric, LocalizedLyricTypography.ScriptFor(lyric.Text, document));
             _document = document;
             _lastIndex = -2;
         }
@@ -73,13 +76,15 @@ public sealed class LyricLinePresenter
         var currentLine = index >= 0 ? lines[index] : null;
         var nextLine = index >= 0 && index + 1 < lines.Count ? lines[index + 1] : null;
         var nextText = nextLine?.Text ?? string.Empty;
-        var changed = sourceChanged || index != _lastIndex;
+        var traditional = SettingsManager.Current.TraditionalChineseTranslations;
+        var changed = sourceChanged || index != _lastIndex || traditional != _lastTraditional;
+        _lastTraditional = traditional;
 
         _lastIndex = index;
         return new LyricLineUpdate(
             currentLine?.Text ?? string.Empty,
             nextText,
-            currentLine?.Translation ?? string.Empty,
+            TraditionalLyricTranslation.Display(currentLine, traditional),
             currentLine?.Romanization ?? string.Empty,
             changed,
             currentLine,

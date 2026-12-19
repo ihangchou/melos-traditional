@@ -39,6 +39,7 @@ namespace AFMediaBar
     {
         private static readonly TimeSpan HostShutdownTimeout = TimeSpan.FromSeconds(5);
         private int _exitHandled;
+        private System.Windows.Threading.DispatcherTimer? _appleMusicFollowerTimer;
 
         // .NET Generic Host 提供依赖注入、配置、日志等服务。
         // The .NET Generic Host provides dependency injection, configuration, logging, and other services.
@@ -384,10 +385,29 @@ namespace AFMediaBar
 #endif
 
             mediaSessionService.SnapshotChanged += OnMediaSnapshotChanged;
+            StartAppleMusicFollowLifetime();
             if (mediaSessionService.CurrentSnapshot is not null)
             {
                 OnMediaSnapshotChanged(this, mediaSessionService.CurrentSnapshot);
             }
+        }
+
+        private void StartAppleMusicFollowLifetime()
+        {
+            if (!AppleMusicPresence.FollowEnabled) return;
+            int absent = 0;
+            _appleMusicFollowerTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _appleMusicFollowerTimer.Tick += (_, _) =>
+            {
+                if (!AppleMusicPresence.FollowEnabled) { _appleMusicFollowerTimer.Stop(); return; }
+                bool? present = AppleMusicPresence.Read();
+                absent = present == false ? absent+1 : 0;
+                if (absent < 3 || Dispatcher.HasShutdownStarted) return;
+                _appleMusicFollowerTimer.Stop();
+                AppLogService.Current?.Info("App", "Apple Music closed; Melos follows with graceful shutdown.");
+                Shutdown();
+            };
+            _appleMusicFollowerTimer.Start();
         }
 
         private async Task ExitForLocalUpdateAsync(SettingsPersistenceService preferences)
@@ -454,6 +474,7 @@ namespace AFMediaBar
                 return;
             }
 
+            _appleMusicFollowerTimer?.Stop();
             var installCoordinatorMutex = Services.GetRequiredService<InstallCoordinatorMutex>();
 
             if (_updates is not null)
@@ -561,7 +582,9 @@ namespace AFMediaBar
             Resources["AppPlayerTextFontFamily"] = CreateRuntimeFontFamily(appearance.ResolvePlayerFontFamilySource(systemFontFamily));
             Resources["ContentControlThemeFontFamily"] = fontFamily;
             Resources["AfSettingsTypeface"] = CreateRuntimeFontFamily(
-                $"{AppearanceSettings.BundledNotoSansScFamilySource}, Microsoft YaHei UI, Segoe UI");
+                appearance.CjkFont == CjkFontPreset.NotoSansTc
+                    ? "Noto Sans TC, Microsoft JhengHei UI, Segoe UI"
+                    : $"{AppearanceSettings.BundledNotoSansScFamilySource}, Microsoft YaHei UI, Segoe UI");
             Resources["AppTextFontWeight"] = fontWeight;
             Resources["AppTextMediumFontWeight"] = FontWeight.FromOpenTypeWeight(Math.Clamp(appearance.FontWeight + 100, 100, 999));
             Resources["AppTextStrongFontWeight"] = FontWeight.FromOpenTypeWeight(Math.Clamp(appearance.FontWeight + 200, 100, 999));

@@ -28,7 +28,8 @@ public sealed class DesktopSecondaryLyricTests
         var doc = XDocument.Load(Path.Combine(root!.FullName, "src", "AFMediaBar", "Views", "Windows", "DesktopMusicCardWindow.xaml"));
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         var node = doc.Descendants().Single(e => (string?)e.Attribute(x + "Name") == name);
-        node.Add(new XAttribute(XNamespace.Xmlns + "x", x.NamespaceName));
+        node.Add(new XAttribute(XNamespace.Xmlns + "x", x.NamespaceName)); node.Attribute("MouseLeftButtonUp")?.Remove();
+        node.Attributes().Where(a => a.Name.LocalName.StartsWith("HoverTitleMarquee.", StringComparison.Ordinal)).Remove();
         var text = (TextBlock)XamlReader.Parse(node.ToString());
         text.Resources = card.Resources;
         return text;
@@ -78,16 +79,16 @@ public sealed class DesktopSecondaryLyricTests
                 type.GetField("_snapshot", Members)!.SetValue(card, MediaSnapshot.Disconnected with { Artwork = art });
                 type.GetMethod("ApplyColorFieldAppearance", Members)!.Invoke(card, [false]);
                 var field = (PanelColorFieldPolicy.ColorFieldPalette)type.GetField("_activeColorField", Members)!.GetValue(card)!;
-                var expected = SystemParameters.HighContrast ? field.DockInkStrong : field.LyricSung;
+                var expected = PanelLyricReadability.Resolve(field).Sung;
                 foreach (var line in lines)
                     Assert.AreEqual(expected, ((SolidColorBrush)line.Foreground).Color, line.Name);
                 if (!SystemParameters.HighContrast)
                 {
-                    Assert.AreEqual(rgb == 0xA6442C, expected.R > expected.B);
-                    Assert.AreEqual(expected, ((SolidColorBrush)square.Foreground).Color);
-                    var fill = (LinearGradientBrush)card.Resources["CardSquareProgressBrush"];
+                    Assert.IsTrue(PanelArtworkPalettePolicy.ContrastRatio(expected, field.FieldMid) >= 4.5);
+                    Assert.AreEqual(((SolidColorBrush)card.Resources["CardSquareLyricInk"]).Color, ((SolidColorBrush)square.Foreground).Color);
+                    var fill = (Brush)card.Resources["CardSquareProgressBrush"];
                     Assert.IsTrue(fill.IsFrozen);
-                    Assert.AreEqual(field.LyricContext, ((SolidColorBrush)card.Resources["CardNeighborLyricBrush"]).Color);
+                    Assert.AreEqual(PanelLyricReadability.Resolve(field).Context, ((SolidColorBrush)card.Resources["CardNeighborLyricBrush"]).Color);
                 }
             }
             type.GetField("_snapshot", Members)!.SetValue(card, MediaSnapshot.Disconnected);
@@ -120,16 +121,17 @@ public sealed class DesktopSecondaryLyricTests
                 typeof(DesktopMusicCardWindow).GetMethod("ApplyColorFieldAppearance", Members)!.Invoke(card, [false]);
                 var bg = SolidCardThemePalette.ParseSolidColor(hex);
                 var field = SolidCardThemePalette.BuildColorFieldPalette(bg, false, SystemParameters.HighContrast);
-                Assert.AreEqual(field.LyricContext, ((SolidColorBrush)card.Resources["HiFiContextLyricBrush"]).Color);
+                Assert.AreEqual(PanelLyricReadability.Resolve(field).Context, ((SolidColorBrush)card.Resources["HiFiContextLyricBrush"]).Color);
                 var ink = (SolidColorBrush)text.Foreground;
                 if (!field.UsesNeutralSolidInk)
                 {
-                    Assert.AreEqual(field.LyricContext, ink.Color, hex);
+                    var target = name is "BarSecondaryText" or "WideCurrentSubText" ? PanelLyricReadability.ResolveWide(field).Translation : PanelLyricReadability.Resolve(field).Translation;
+                    Assert.AreEqual(target, ink.Color, hex);
                     continue;
                 }
 
                 var ratio = Contrast(text, bg);
-                Assert.IsTrue(ratio >= 4.5 && ratio < PanelArtworkPalettePolicy.ContrastRatio(field.DockInkStrong, bg),
+                Assert.IsTrue(ratio >= 4.5 && ratio <= PanelArtworkPalettePolicy.ContrastRatio(field.IsLightSurface ? Colors.Black : Colors.White, bg),
                     $"{name} on {hex} has a contrast ratio of {ratio:F2}.");
             }
         }
@@ -142,7 +144,7 @@ public sealed class DesktopSecondaryLyricTests
         var card = CreateCard();
         var lines = new[]
         {
-            (ReadText(card, "BarPrimaryText"), ReadText(card, "BarSecondaryText"), 0.72),
+            (ReadText(card, "BarPrimaryText"), ReadText(card, "BarSecondaryText"), 1.0),
             (ReadText(card, "WideCurrentLyricText"), ReadText(card, "WideCurrentSubText"), 0.82),
             (ReadText(card, "CurrentLyricText"), ReadText(card, "CurrentSubLyricText"), 0.78)
         };
@@ -162,20 +164,37 @@ public sealed class DesktopSecondaryLyricTests
                 Assert.AreEqual(field.DockInkStrong, ((SolidColorBrush)card.Resources["HiFiDockInkStrongBrush"]).Color);
                 foreach (var (primary, secondary, opacity) in lines)
                 {
-                    if (!field.UsesNeutralSolidInk || hex is "#232323" or "#DDDDDD")
+                    if (!field.UsesNeutralSolidInk)
                     {
-                        Assert.AreEqual(field.DockInkStrong, ((SolidColorBrush)primary.Foreground).Color);
-                        var expected = field.UsesNeutralSolidInk && field.IsLightSurface ? field.DockInkStrong : field.LyricContext;
-                        Assert.AreEqual(expected, ((SolidColorBrush)secondary.Foreground).Color);
-                        Assert.AreEqual(opacity, secondary.Opacity);
+                        var ink = PanelLyricReadability.Resolve(field);
+                        Assert.AreEqual(ink.Sung, ((SolidColorBrush)primary.Foreground).Color);
+                        bool wide = secondary.Name is "WideCurrentSubText" or "BarSecondaryText";
+                        Assert.AreEqual(wide ? PanelLyricReadability.ResolveWide(field).Translation : ink.Translation,
+                            ((SolidColorBrush)secondary.Foreground).Color);
+                        Assert.AreEqual(wide ? 1d : opacity, secondary.Opacity);
+                        continue;
                     }
-                    if (!field.UsesNeutralSolidInk) continue;
                     double main = Contrast(primary, bg), sub = Contrast(secondary, bg);
-                    Assert.IsTrue(main > sub && sub >= 4.5, $"{hex} {secondary.Name} main={main:F3} secondary={sub:F3}");
+                    Assert.IsTrue(main >= sub && sub >= 4.5, $"{hex} {secondary.Name} main={main:F3} secondary={sub:F3}");
                 }
             }
         }
         finally { SettingsManager.Replace(previous); }
+    }
+
+    [STATestMethod]
+    public void StripeTranslationUsesSameWeightAndReadabilityAsWide()
+    {
+        var card = CreateCard();
+        var stripe = ReadText(card, "BarSecondaryText");
+        var wide = ReadText(card, "WideCurrentSubText");
+        var original = ReadText(card, "BarPrimaryText");
+        Assert.AreEqual(wide.FontWeight, stripe.FontWeight);
+        Assert.AreEqual(FontWeights.Medium, stripe.FontWeight);
+        Assert.IsTrue(stripe.FontSize < original.FontSize);
+        Assert.AreEqual(13d, stripe.FontSize);
+        Assert.AreEqual(wide.Opacity, stripe.Opacity);
+        Assert.AreEqual(((SolidColorBrush)wide.Foreground).Color, ((SolidColorBrush)stripe.Foreground).Color);
     }
 
     private static double Contrast(TextBlock text, Color bg)

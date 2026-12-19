@@ -14,6 +14,24 @@
 
 ### 介面演示
 
+#### 非全螢幕：五種桌面卡片
+
+用陳慧嫻〈夜機〉、King Gnu〈AIZO〉與 Taylor Swift〈Lover〉的歌名及歌手資訊示範。畫面由 Windows 原生介面渲染；封面和歌詞是示範素材，不是歌曲的官方內容。
+
+| 寬幅旗艦（Widescreen） · 夜機 | 寬幅旗艦（Widescreen） · AIZO |
+| --- | --- |
+| ![寬幅旗艦，封面、播控與繁體歌詞](docs/assets/fork-demo/widescreen-priscilla-chan.png) | ![寬幅旗艦，日文歌詞與羅馬字](docs/assets/fork-demo/widescreen-king-gnu.png) |
+
+**極簡歌詞條（Stripe） · AIZO**
+
+![極簡歌詞條，日文與羅馬字](docs/assets/fork-demo/stripe-king-gnu.png)
+
+| 方形黑膠 · 夜機 | 直版唱片 · Lover | 橫版唱片 · Lover |
+| --- | --- | --- |
+| ![方形黑膠卡片](docs/assets/fork-demo/square-sleeve-priscilla-chan.png) | ![直版唱片卡片](docs/assets/fork-demo/desktop-card-taylor-swift.png) | ![橫版唱片卡片](docs/assets/fork-demo/landscape-vinyl-taylor-swift.png) |
+
+#### Focus 全螢幕
+
 ![繁體中文歌詞、封面取色與播放控制](docs/assets/fork-demo/traditional.png)
 
 以上為 Melos 全螢幕介面在 Windows 上的渲染截圖。封面、歌詞與波形皆為示範資料，不是串流錄影。
@@ -80,7 +98,7 @@ Quit any running Melos from the notification area, then open the downloaded .exe
 
 ### Interface preview
 
-[View the five screenshots](#介面演示): Traditional Chinese lyrics, Japanese rōmaji, Korean romanisation, Cantonese Jyutping and the waveform shown when no synced lyrics are available. Captured on Windows using Melos's full-screen renderer with demo artwork, lyrics and waveform data.
+[View the desktop cards and full-screen Focus](#介面演示). The desktop gallery shows Widescreen, Stripe (Lyric Strip), Square Sleeve, Portrait Vinyl and Landscape Vinyl. It uses the track and artist names for 夜機 by Priscilla Chan (陳慧嫻), AIZO by King Gnu and Lover by Taylor Swift. The artwork, lyrics and waveform data are made for the demo; the Windows rendering is from Melos itself.
 
 ### Animated album covers
 

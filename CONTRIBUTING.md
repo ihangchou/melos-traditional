@@ -44,8 +44,8 @@ git diff --check
 - 保持现有 WPF 与 Win32 的职责边界。
 - 请确定性释放 COM 对象、原生 hook、非托管缓冲区、计时器和事件订阅。
 - 未经过明确设计讨论并补充隐私文档前，不要添加遥测或网络访问。
-- 面向用户可见的变更请记录到 `CHANGELOG.md`。
-- 适用时，请同时维护 `README.md` 和 `README.en-US.md` 中的公开文档。
+- 此 fork 面向使用者的變更請記錄到 [FORK-CHANGELOG.md](FORK-CHANGELOG.md)；送回上游的改動遵守上游變更記錄要求。
+- 更新公開文件時，請同步維護 [README.md](README.md) 內的繁體中文與英式英文。
 
 ## Pull Request
 
@@ -98,8 +98,8 @@ For a site development preview, run `pnpm install` and `pnpm dev` in `website/`.
 - Preserve the existing WPF and Win32 ownership boundaries.
 - Release COM objects, native hooks, unmanaged buffers, timers, and event subscriptions deterministically.
 - Do not add telemetry or network access without an explicit design discussion and privacy documentation.
-- Document user-visible changes in `CHANGELOG.md`.
-- Keep public documentation in both `README.md` and `README.en-US.md` when applicable.
+- Record user-visible changes to this fork in [FORK-CHANGELOG.md](FORK-CHANGELOG.md). Follow the upstream changelog rules when submitting upstream.
+- Keep the Traditional Chinese and British English sections of [README.md](README.md) in sync.
 
 ## Pull Requests
 

@@ -2,7 +2,7 @@
 
 ## 繁體中文
 
-[English (UK)](#english-uk) · [變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md)
+[English (UK)](#english-uk) · [變更記錄](FORK-CHANGELOG.md) · [第三方致謝與授權](THIRD-PARTY-FORK.md) · [隱私](PRIVACY.md)
 
 這是 [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) 的非官方 Windows 分支，提供繁體歌詞，**也支援 Apple Music 的動態專輯封面**。
 
@@ -62,7 +62,7 @@ Melos 及此分支依 [GNU GPL-3.0-or-later](COPYING) 散布，保留 AF Media B
 
 ## English (UK)
 
-[繁體中文](#繁體中文) · [Changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md)
+[繁體中文](#繁體中文) · [Changelog](FORK-CHANGELOG.md) · [Third-party credits and licences](THIRD-PARTY-FORK.md) · [Privacy](PRIVACY.md)
 
 This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Melos/releases/tag/V2.0.10) displays lyrics in Traditional Chinese and **supports animated album covers from Apple Music**.
 

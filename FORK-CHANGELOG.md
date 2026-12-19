@@ -1,7 +1,7 @@
 # Fork changes
 ## 2026-12-20 · Interface documentation
 
-Documented design inspiration and the Windows fork's visual and motion changes in both README files. No application code changed.
+Documented design inspiration and the Windows fork's visual and motion changes in the bilingual README. Added Windows demonstration screenshots, contributor credits, and a privacy notice for the fork. No application code changed.
 
 ## 2026-12-19 · Windows community snapshot
 

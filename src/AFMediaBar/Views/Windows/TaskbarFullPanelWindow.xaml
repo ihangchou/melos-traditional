@@ -443,6 +443,13 @@
                                         </Grid>
                                     </Border>
 
+                                    <Grid x:Name="PanelMotionJacket" IsHitTestVisible="False" ClipToBounds="True">
+                                        <MediaElement x:Name="PanelMotionCover" Stretch="UniformToFill" IsHitTestVisible="False"
+                                                      Opacity="0" IsMuted="True" Volume="0" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" />
+                                        <MediaElement x:Name="PanelMotionCoverNext" Stretch="UniformToFill" IsHitTestVisible="False"
+                                                      Opacity="0" IsMuted="True" Volume="0" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" />
+                                    </Grid>
+
                                     <!-- Whisper hover Play/Pause glass disc -->
                                     <Border x:Name="ArtworkHoverOverlay" Background="#34090B10" Opacity="0" IsHitTestVisible="False">
                                         <Border Width="42" Height="42" CornerRadius="21" Background="#C411141C" BorderBrush="#52FFFFFF" BorderThickness="0.9"

@@ -8,7 +8,7 @@
 
 ### 下載 Windows x64 預覽版
 
-[**下載安裝程式（.exe，約 104 MB）**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [發佈說明](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+[**下載安裝程式（.exe，約 104 MB）**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Melos-Traditional-Setup-win-x64.exe) · [發佈說明](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.2)
 
 1. 用 **Windows 10 1809 或更新版本的 x64 電腦**。先退出正在執行的 Melos，再雙擊下載的安裝檔。安裝程式未簽章；若 Windows 阻擋，請不要關閉系統防護。
 2. 啟動 Melos，再開啟已登入的 Windows 版 Apple Music 並播放一首歌。安裝包自帶 .NET 與日、韓、粵語發音工具，不用自己裝 Python。
@@ -18,9 +18,9 @@
 
 | 其他下載 | 用途 |
 | --- | --- |
-| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/SHA256SUMS.txt) | 驗證下載檔案，不是數位簽章 |
-| [對應原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-source.zip) | 對應此安裝包的 fork 原始碼與安裝程式建置腳本 |
-| [第三方原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Third-party-source.zip) | 對應一同發佈的 Python 套件與 TagLibSharp 原始碼 |
+| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/SHA256SUMS.txt) | 驗證下載檔案，不是數位簽章 |
+| [對應原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Melos-Traditional-source.zip) | 對應此安裝包的 fork 原始碼與安裝程式建置腳本 |
+| [第三方原始碼](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Third-party-source.zip) | 對應一同發佈的 Python 套件與 TagLibSharp 原始碼 |
 
 ### 介面演示
 
@@ -112,7 +112,7 @@ This unofficial Windows fork of [Melos V2.0.10](https://github.com/Yourkaikai/Me
 
 ### Download the Windows x64 preview
 
-[**Download the installer (.exe, about 104 MB)**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-Setup-win-x64.exe) · [Release notes](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.1)
+[**Download the installer (.exe, about 104 MB)**](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Melos-Traditional-Setup-win-x64.exe) · [Release notes](https://github.com/ihangchou/melos-traditional/releases/tag/v2.0.10-traditional.2)
 
 1. Use an **x64 PC running Windows 10 version 1809 or later**. Quit any running Melos, then double-click the downloaded installer. The installer is unsigned; do not disable Windows protection if it blocks the file.
 2. Start Melos, open Apple Music for Windows, sign in and play a track. The installer includes .NET and the Japanese, Korean and Cantonese pronunciation tools, so there is no separate Python installation.
@@ -122,9 +122,9 @@ Animated artwork loads only when the album has it. Synced lyrics, translations a
 
 | Other downloads | What they contain |
 | --- | --- |
-| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/SHA256SUMS.txt) | File integrity checksums, not a digital signature |
-| [Corresponding source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Melos-Traditional-source.zip) | The exact fork source and installer build scripts |
-| [Third-party source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.1/Third-party-source.zip) | Corresponding sources for the included Python packages and TagLibSharp |
+| [SHA256SUMS.txt](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/SHA256SUMS.txt) | File integrity checksums, not a digital signature |
+| [Corresponding source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Melos-Traditional-source.zip) | The exact fork source and installer build scripts |
+| [Third-party source](https://github.com/ihangchou/melos-traditional/releases/download/v2.0.10-traditional.2/Third-party-source.zip) | Corresponding sources for the included Python packages and TagLibSharp |
 
 ### Interface preview
 

@@ -47,24 +47,26 @@ public sealed class LyricsService
             search = ChineseOriginalLyricsPolicy.PreferExplicitChineseTitle(localized);
         if (search == localized && !localized.RequireJapaneseOriginal && localized.NetEaseSongId is null && localized.QQTrackNumber == 0)
             search = await AppleChineseTitleLookup.FindAsync(localized, cancellationToken).ConfigureAwait(false) ?? localized;
-        if (search != localized) search = search with { RequireChineseOriginal = true };
-        if (search != localized)
+        bool changedSearchNames = search.Title != localized.Title || search.Artist != localized.Artist ||
+            search.Album != localized.Album;
+        if (changedSearchNames) search = search with { RequireChineseOriginal = true };
+        if (changedSearchNames)
             AppLogService.Current?.Info("Lyrics", $"Original catalogue lookup: {request.Title} -> {search.Title}");
         Action<LyricsResult>? safePreview = onPlayableLyrics is null ? null : preview =>
         {
-            var document = CantoneseLyricsPolicy.Mark(preview.Document, request);
+            var document = CantoneseLyricsPolicy.Mark(preview.Document, search);
             LocalizedLyricTypography.Annotate(document);
             onPlayableLyrics(ReferenceEquals(document, preview.Document) ? preview : preview with { Document = document });
         };
         var result = await GetLyricsCoreAsync(search, cancellationToken, safePreview).ConfigureAwait(false);
-        if (result is null && search != localized)
+        if (result is null && changedSearchNames)
             result = await GetLyricsCoreAsync(localized with { RequireChineseOriginal = search.RequireChineseOriginal }, cancellationToken, safePreview).ConfigureAwait(false);
         if (result is null && localized.RequireJapaneseOriginal && localized.Title != request.Title)
             result = await GetLyricsCoreAsync(request with { RequireJapaneseOriginal = true }, cancellationToken, safePreview).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (result is null) return null;
-        var marked = CantoneseLyricsPolicy.Mark(result.Document, request);
+        var marked = CantoneseLyricsPolicy.Mark(result.Document, search);
         if (!ReferenceEquals(marked, result.Document)) result = result with { Document = marked };
         return await LocalLyricRomanization.EnrichAsync(result, cancellationToken).ConfigureAwait(false);
     }

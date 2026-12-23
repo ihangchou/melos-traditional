@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory)][string]$Packages,
     [string]$DotNet = 'dotnet',
     [string]$NuGetSource,
-    [string]$Version = '2.0.10-traditional.1'
+    [string]$Version = '2.0.10-traditional.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path

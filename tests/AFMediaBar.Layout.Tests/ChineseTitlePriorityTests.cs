@@ -9,6 +9,23 @@ public sealed class ChineseTitlePriorityTests
 {
     private static LyricsRequest Track(string title="Horizon") => new(title,"Test Artist","Test Release",203,null,
         SourceAppId:"AppleInc.AppleMusicWin_nzyj5cx40ttqa!App");
+    [TestMethod]
+    public async Task IdentifiedCantoneseRecordingIsKeptEvenWithoutChineseStorefrontResult()
+    {
+        var request = new LyricsRequest("Night Flight", "Priscilla Chan", "Album", 203.1, null,
+            SourceAppId: "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App");
+        var returnedTrack = new AppleChineseTitleLookup.Song(1443008807, 20, 30, 203100,
+            "Night Flight", "Priscilla Chan", "Album", "Cantopop");
+        var resolved = await AppleChineseTitleLookup.FindAsync(request, (uri, _) =>
+            Task.FromResult<IReadOnlyList<AppleChineseTitleLookup.Song>>(
+                uri.AbsolutePath == "/search" ? [returnedTrack] : []), CancellationToken.None);
+
+        Assert.IsNotNull(resolved);
+        Assert.AreEqual(request.Title, resolved.Title);
+        Assert.AreEqual(1443008807L, resolved.AppleCatalogTrackId);
+        Assert.IsFalse(resolved.RequireChineseOriginal);
+    }
+
     private static AppleChineseTitleLookup.Song Original => new(15,22,36,203100,"Horizon","Test Artist","Test Release","Mandopop");
     private static AppleChineseTitleLookup.Song Localized => new(15,22,36,203091,"遠方之歌","測試歌手","測試專輯","華語流行");
 

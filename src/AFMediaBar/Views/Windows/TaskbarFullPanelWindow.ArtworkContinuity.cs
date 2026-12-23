@@ -17,7 +17,7 @@ public partial class TaskbarFullPanelWindow
         if (_fullBleedReadingCover)
         {
             ArtworkContinuityHost.Visibility=Visibility.Collapsed;
-            JacketVisualLayer.OpacityMask = !SystemParameters.HighContrast && ArtworkImage.Source is not null ? ReadingCoverMask : null;
+            JacketVisualLayer.OpacityMask = !SystemParameters.HighContrast && (ArtworkImage.Source is not null || _panelMotionReady) ? ReadingCoverMask : null;
             ArtworkImageClipHost.OpacityMask = null;
             SleeveContactShadow.Visibility=Visibility.Collapsed;
             return;

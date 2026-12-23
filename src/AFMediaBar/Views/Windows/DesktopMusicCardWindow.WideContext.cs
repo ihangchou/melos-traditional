@@ -111,6 +111,9 @@ public partial class DesktopMusicCardWindow
         }
     }
 
+    internal static bool UsesExtendedWideContext(double height, double scale) =>
+        height >= 180 || (height >= 150 && scale >= 1.25);
+
     private void WideLyricViewport_SizeChanged(object sender,SizeChangedEventArgs e)
     {
         if(IsLoaded)UpdateWideContextRows();
@@ -123,7 +126,7 @@ public partial class DesktopMusicCardWindow
         WideLaterContext.Children.Clear();
         double width=WideLyricViewport.ActualWidth,height=WideLyricViewport.ActualHeight;
         if(_activeStyle!=DesktopCardStyle.FlagshipWidescreen || !_lyricsVisible || !_snapshot.IsConnected ||
-            width<40 || height<105 || _snapshot.Lyrics?.Document is not { Lines.Count: > 0 } doc)return;
+            width<40 || height<105 || !UsesExtendedWideContext(height, _activeSpec.ScaleFactor) || _snapshot.Lyrics?.Document is not { Lines.Count: > 0 } doc)return;
         var language=LyricLanguagePresentationPolicy.OutsideCapsule(SettingsManager.Current.LyricsLanguageMode);
         var basis=TryFindResource("AppPlayerTextFontFamily") as FontFamily ?? SystemFonts.MessageFontFamily;
         var measure=new Size(width,double.PositiveInfinity);

@@ -1,4 +1,4 @@
-﻿// The media bar docked into the Explorer taskbar, ported from FluentFlyout's TaskbarWindow
+// The media bar docked into the Explorer taskbar, ported from FluentFlyout's TaskbarWindow
 // (https://github.com/ManualDinosaur/FluentFlyout, GPL-3.0-or-later).
 
 using AFMediaBar.Classes.Models.Layout;
@@ -2236,6 +2236,7 @@ public partial class TaskbarWindow : Window
             if (!CanAnchorPanel)
                 return;
 
+            _memoryPruneCoordinator.ResumeOnPanelInput();
             OpenFullPanelRequested?.Invoke(this, releaseId);
         }, DispatcherPriority.Background);
     }
@@ -2300,6 +2301,7 @@ public partial class TaskbarWindow : Window
 
         bool isVolumeWheel = resolvedAction == WheelAction.CurrentApplicationVolume;
         int generation = isVolumeWheel ? ++_wheelVolumeGeneration : _wheelVolumeGeneration;
+        if (isVolumeWheel) _volume.CancelPending();
         int volumeEdit = _volume.EditVersion;
         bool optimisticStarted = false;
 
@@ -2720,7 +2722,8 @@ public partial class TaskbarWindow : Window
 
     private void QueueVolume(int value)
     {
-        _volume.Queue(value);
+        _wheelVolumeGeneration++;
+        _volume.Queue(value, _audioInteractionService.BeginMediaEdit());
         _volumeApplyTimer.Stop();
         _volumeApplyTimer.Start();
     }
@@ -2731,10 +2734,9 @@ public partial class TaskbarWindow : Window
         var presentation = _compactFlyout?.PresentationVersion;
         try
         {
-            var output = _volume.OutputVersion;
             success = await _volumeWrites.RunAsync(() => Task.Run(() =>
-                output == _audioMonitorService.DefaultOutputVersion &&
-                _audioInteractionService.SetApplicationVolume(write.ProcessName, write.Percent)),
+                _audioInteractionService.ApplyVolumeChange(write.Volume, write.Percent, false, write.MediaEdit,
+                    () => !_isClosing && _volume.IsCurrent(write))),
                 () => !_isClosing && _volume.IsCurrent(write), CancellationToken.None);
         }
         catch (Exception exception)
@@ -2758,7 +2760,12 @@ public partial class TaskbarWindow : Window
         else MediaControl.SetVolumePreview(actual.VolumePercent);
         if (_compactFlyout?.IsShowing(TaskbarCompactFlyoutMode.Volume) == true &&
             presentation == _compactFlyout.PresentationVersion)
-            _compactFlyout.ShowVolumeWriteFailure(actual?.VolumePercent);
+        {
+            if (!_audioInteractionService.IsLatestEdit(write.MediaEdit) && actual is not null)
+                _compactFlyout.SetVolumePreview(actual.VolumePercent);
+            else
+                _compactFlyout.ShowVolumeWriteFailure(actual?.VolumePercent);
+        }
     }
 
     private async void MediaControl_QuickLaunchRequested(QuickLaunchEntry entry)

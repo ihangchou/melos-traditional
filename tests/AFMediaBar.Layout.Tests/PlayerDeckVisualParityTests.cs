@@ -41,4 +41,35 @@ public sealed class PlayerDeckVisualParityTests
         CollectionAssert.AreEqual(new[]{field.ProgressTail,field.ProgressTip,field.ProgressTip},gradients["HiFiEdgeProgressFill"]);
         Assert.AreEqual(3,gradients["HiFiEdgeThumbHaloBrush"].Length);
     }
+
+    [TestMethod]
+    public void StandardWideCardKeepsTheReferenceReadingRhythm()
+    {
+        Assert.IsFalse(DesktopMusicCardWindow.UsesExtendedWideContext(161, 1.0));
+        Assert.IsTrue(DesktopMusicCardWindow.UsesExtendedWideContext(161, 1.35));
+        Assert.IsFalse(DesktopMusicCardWindow.UsesExtendedWideContext(100, 1.35));
+        Assert.AreEqual("0:34", DesktopMusicCardWindow.CompactWideClock("00:34"));
+        Assert.AreEqual("3:05", DesktopMusicCardWindow.CompactWideClock("03:05"));
+        Assert.AreEqual("10:05", DesktopMusicCardWindow.CompactWideClock("10:05"));
+    }
+
+    [TestMethod]
+    public void PanelMotionSitsOverStaticArtAndDoesNotInterceptPointerOrAudio()
+    {
+        var repo = new DirectoryInfo(AppContext.BaseDirectory);
+        while (repo is not null && !File.Exists(Path.Combine(repo.FullName, "src", "AFMediaBar.slnx"))) repo = repo.Parent;
+        Assert.IsNotNull(repo);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var views = Path.Combine(repo.FullName, "src", "AFMediaBar", "Views", "Windows");
+        var markup = XDocument.Load(Path.Combine(views, "TaskbarFullPanelWindow.xaml"));
+        var jacket = markup.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "PanelMotionJacket");
+        Assert.IsNotNull(jacket.ElementsBeforeSelf().SingleOrDefault(e => (string?)e.Attribute(x + "Name") == "ArtworkImageClipHost"));
+        Assert.IsNotNull(jacket.ElementsAfterSelf().SingleOrDefault(e => (string?)e.Attribute(x + "Name") == "ArtworkPlaybackButton"));
+        var decoders = jacket.Elements().ToArray();
+        Assert.AreEqual(2, decoders.Length);
+        Assert.IsTrue(decoders.All(e => (string?)e.Attribute("Opacity") == "0" &&
+            (string?)e.Attribute("IsMuted") == "True" && (string?)e.Attribute("UnloadedBehavior") == "Close"));
+        StringAssert.Contains(File.ReadAllText(Path.Combine(views, "TaskbarFullPanelWindow.MotionCover.cs")), "new MotionJacketPlayback");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(views, "DesktopMusicCardWindow.MotionCover.cs")), "new MotionJacketPlayback");
+    }
 }

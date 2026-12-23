@@ -559,12 +559,10 @@
                             <Grid x:Name="WideMotionCoverLayers" IsHitTestVisible="False" ClipToBounds="True">
 <MediaElement x:Name="WideMotionCover" Stretch="UniformToFill"
                                           IsHitTestVisible="False" Opacity="0" IsMuted="True" Volume="0"
-                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
-                                          MediaOpened="MotionCoverOpened" MediaEnded="MotionCoverEnded" MediaFailed="MotionCoverFailed" />
+                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" />
 <MediaElement x:Name="WideMotionCoverNext" Stretch="UniformToFill"
                                           IsHitTestVisible="False" Opacity="0" IsMuted="True" Volume="0"
-                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
-                                          MediaOpened="MotionCoverOpened" MediaEnded="MotionCoverEnded" MediaFailed="MotionCoverFailed" />
+                                          LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" />
 </Grid>
 
                             <!-- Soft borderless top vignette so borderless source label stays effortlessly legible on bright white covers -->
@@ -868,7 +866,7 @@
                             <!-- Row 2: Integrated Seekable Progress Slit + Seamless Transport Deck -->
                             <StackPanel x:Name="WideDeck" Grid.Row="2" VerticalAlignment="Bottom" Margin="20,0,18,12">
                                 <Slider x:Name="WideProgressSlider" components:GlassSliderMotion.NativeScrubFeedback="True" Minimum="0" Maximum="1" SmallChange="0.02" LargeChange="0.05"
-                                        Height="14" Margin="-6,0,-6,4" Style="{StaticResource HiFiEdgeProgressSlider}"
+                                        Height="14" Margin="-6,0,-6,5" Style="{StaticResource HiFiEdgeProgressSlider}"
                                         IsMoveToPointEnabled="False"
                                         AutomationProperties.Name="{DynamicResource Loc.Panel.FullPanel.Progress}"
                                         MouseMove="ProgressSlider_MouseMove"
@@ -885,41 +883,63 @@
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:Button x:Name="WideRepeatButton" Width="26" Height="26" Style="{StaticResource HiFiColorFieldButton}"
+                                        <ui:Button x:Name="WideRepeatButton" Width="26" Height="26" Margin="0,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Panel.FullPanel.RepeatMode}" Click="RepeatButton_Click">
                                             <Grid Width="22" Height="22">
-                                                <components:HiFiTransportIcon x:Name="WideRepeatIcon" Glyph="Repeat" Width="13" Height="13"
+                                                <components:HiFiTransportIcon x:Name="WideRepeatIcon" Glyph="Repeat" Width="15.5" Height="15.5"
                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource HiFiDockInkBrush}" />
                                             </Grid>
                                         </ui:Button>
-                                        <ui:Button x:Name="WidePrevButton" Width="28" Height="28" Margin="6,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
+                                        <ui:Button x:Name="WidePrevButton" Width="28" Height="28" Margin="0,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Common.PreviousTrack}" Click="PreviousButton_Click">
-                                            <components:HiFiTransportIcon Glyph="Previous" Width="13.5" Height="13.5" Opacity="0.92" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                            <components:HiFiTransportIcon Glyph="Previous" Width="17.5" Height="17.5" Opacity="0.98" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                         </ui:Button>
-                                        <ui:Button x:Name="WidePlayButton" Width="34" Height="34" Style="{StaticResource HiFiColorFieldButton}"
+                                        <ui:Button x:Name="WidePlayButton" Width="34" Height="34" Margin="0,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Common.PlayPause}" Click="PlayButton_Click">
                                             <components:HiFiTransportIcon x:Name="WidePlayPauseIcon" Glyph="Playback" Width="21" Height="21" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                         </ui:Button>
-                                        <ui:Button x:Name="WideNextButton" Width="28" Height="28" Margin="6,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
+                                        <ui:Button x:Name="WideNextButton" Width="28" Height="28" Margin="0,0,6,0" Style="{StaticResource HiFiColorFieldButton}"
                                                    ToolTip="{DynamicResource Loc.Common.NextTrack}" Click="NextButton_Click">
-                                            <components:HiFiTransportIcon Glyph="Next" Width="13.5" Height="13.5" Opacity="0.92" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                            <components:HiFiTransportIcon Glyph="Next" Width="17.5" Height="17.5" Opacity="0.98" Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
                                         </ui:Button>
                                         <ui:Button x:Name="WideFavoriteButton" Width="26" Height="26" Style="{StaticResource HiFiColorFieldButton}"
                                                    Visibility="Collapsed" ToolTip="{DynamicResource Loc.Panel.FullPanel.Favorite.Unconfigured}" Click="FavoriteButton_Click">
-                                            <components:HiFiTransportIcon x:Name="WideFavoriteIcon" Glyph="Heart" Width="13.5" Height="13.5" Foreground="{DynamicResource HiFiDockInkBrush}" />
+                                            <components:HiFiTransportIcon x:Name="WideFavoriteIcon" Glyph="Heart" Width="15.5" Height="15.5" Foreground="{DynamicResource HiFiDockInkBrush}" />
                                         </ui:Button>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock x:Name="WidePositionText" Text="00:00" FontSize="10.5" FontWeight="Medium"
+                                        <TextBlock x:Name="WidePositionText" Text="0:00" FontSize="11" FontWeight="Medium"
                                                    Foreground="{DynamicResource HiFiDockInkStrongBrush}" Opacity="0.88" VerticalAlignment="Center" />
                                         <TextBlock Text="/" FontSize="9.5" Foreground="{DynamicResource HiFiDockInkBrush}" Opacity="0.34" Margin="4,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="WideDurationText" Text="00:00" FontSize="10.5"
+                                        <TextBlock x:Name="WideDurationText" Text="0:00" FontSize="11"
                                                    Foreground="{DynamicResource HiFiDockInkBrush}" Opacity="0.58" VerticalAlignment="Center" />
-                                        <CheckBox x:Name="WideLyricsToggleButton" Width="26" Height="26" Margin="8,0,0,0"
+                                        <CheckBox x:Name="WideLyricsToggleButton" Width="28" Height="28" Margin="9,0,0,0"
                                                   VerticalAlignment="Center" Style="{StaticResource HiFiLyricsToggle}"
                                                   ToolTip="{DynamicResource Loc.DesktopCard.LyricsHide}"
                                                   Checked="LyricsToggleButton_Changed" Unchecked="LyricsToggleButton_Changed" />
+                                        <ui:Button x:Name="WideAudioButton" Width="28" Height="28" Margin="2,0,0,0"
+                                                   Style="{StaticResource HiFiColorFieldButton}" Opacity="0.84"
+                                                   ToolTip="{DynamicResource Loc.Panel.FullPanel.Volume}"
+                                                   AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                                                   Click="WideAudioButton_Click">
+                                            <components:ApplePlayerIcon Symbol="Speaker220" FontSize="15.5"
+                                                Foreground="{DynamicResource HiFiDockInkStrongBrush}" />
+                                        </ui:Button>
+                                        <Popup x:Name="WideAudioPopup" Placement="Top" PlacementTarget="{Binding ElementName=WideAudioButton}"
+                                               AllowsTransparency="True" StaysOpen="False" VerticalOffset="-5">
+                                            <Border Background="#F325333A" CornerRadius="12" Padding="6"
+                                                    BorderBrush="#40FFFFFF" BorderThickness="1">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ui:Button Width="28" Height="28" Content="−" Foreground="White"
+                                                               AutomationProperties.Name="{DynamicResource Loc.Panel.FullPanel.Volume}" Click="WideAudioDown_Click" />
+                                                    <TextBlock x:Name="WideAudioReadout" Width="60" TextAlignment="Center"
+                                                               VerticalAlignment="Center" Foreground="White" />
+                                                    <ui:Button Width="28" Height="28" Content="+" Foreground="White"
+                                                               AutomationProperties.Name="{DynamicResource Loc.Panel.FullPanel.Volume}" Click="WideAudioUp_Click" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Popup>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>

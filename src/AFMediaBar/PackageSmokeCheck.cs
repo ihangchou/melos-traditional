@@ -6,6 +6,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenccFmmsegLib;
+using AFMediaBar.Classes.Models;
+using AFMediaBar.Classes.Services.Lyrics;
 namespace AFMediaBar;
 internal static class PackageSmokeCheck
 {
@@ -37,6 +39,12 @@ internal static class PackageSmokeCheck
                 "Programs", "Python", "Python312", "python.exe");
             string script = Path.Combine(root,"Assets","Romanization","romanize.py");
             if (!File.Exists(py) || !File.Exists(script)) return 14;
+            var lyric = new LyricDocument([new LyricLine(1, 2, "\u4f60\u597d")], LyricsSyncType.LineSynced, "self-test");
+            var track = new LyricsRequest("\u591c\u6a5f", "Priscilla Chan", "\u6c38\u9060\u662f\u4f60\u7684\u670b\u53cb", 240, null);
+            var marked = CantoneseLyricsPolicy.Mark(lyric, track);
+            if (marked.PronunciationLanguage != "yue") return 19;
+            if (CantoneseLyricsPolicy.Mark(lyric, track with { AppleCatalogTrackId = 667921994 }).PronunciationLanguage == "yue")
+                return 20;
             using var proc = new Process { StartInfo = new ProcessStartInfo(py) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                 RedirectStandardOutput = true, RedirectStandardError = true,
@@ -44,14 +52,19 @@ internal static class PackageSmokeCheck
             }};
             proc.StartInfo.ArgumentList.Add("-I");proc.StartInfo.ArgumentList.Add("-B");proc.StartInfo.ArgumentList.Add(script);
             if (!proc.Start()) return 15;
-            proc.StandardInput.Write("[{\"lang\":\"ja\",\"text\":\"\\u541b\\u306f\\u592a\\u967d\"},{\"lang\":\"ko\",\"text\":\"\\uc0ac\\ub791\\ud574\"}]");proc.StandardInput.Close();
+            proc.StandardInput.Write(JsonSerializer.Serialize(new[] {
+                new { lang = "ja", text = "\u541b\u306f\u592a\u967d" },
+                new { lang = "ko", text = "\uc0ac\ub791\ud574" },
+                new { lang = marked.PronunciationLanguage, text = marked.Lines[0].Text }
+            }));
+            proc.StandardInput.Close();
             var output = proc.StandardOutput.ReadToEndAsync();
             var err = proc.StandardError.ReadToEndAsync();
             if (!proc.WaitForExit(20000)) { proc.Kill(true); return 16; }
             var result = JsonSerializer.Deserialize<string[]>(output.GetAwaiter().GetResult());
             _ = err.GetAwaiter().GetResult();
-            if (proc.ExitCode != 0 || result is null || result.Length != 2 ||
-                !result[0].StartsWith("kimi wa tai", StringComparison.Ordinal) || result[1] != "saranghae") return 17;
+            if (proc.ExitCode != 0 || result is null || result.Length != 3 ||
+                !result[0].StartsWith("kimi wa tai", StringComparison.Ordinal) || result[1] != "saranghae" || result[2] != "nei5 hou2") return 17;
             return 0;
         }
         catch { return 99; }

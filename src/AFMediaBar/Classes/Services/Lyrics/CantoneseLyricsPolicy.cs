@@ -11,9 +11,12 @@ internal static partial class CantoneseLyricsPolicy
     // Require a pronunciation tag, a verified recording, or strong spoken
     // Cantonese evidence. Never infer language from script, singer, or region.
     private const string CantoneseCharacters="佢哋嘅喺咗咩冇唔喎啱嗰嗱㗎嚟";
+    // Highly distinctive Cantonese markers can identify sparse colloquial lyrics;
+    // ordinary Han words and regional spellings do not meet this threshold.
+    private const string StrongCharacters = "佢哋嘅喺咗冇唔喎啱嘢嗰啲㗎嚟";
     private const string ColloquialTokens="係咪|點解|咁樣|冇得|仲未|嘢食|返嚟|瞓覺|唔該|畀我|畀你|啲嘢|而家";
 
-    private static string Name(string? text) => (text ?? "").Trim().Normalize().ToLowerInvariant()
+    private static string Name(string? text) => (text ?? "").Trim().Normalize(System.Text.NormalizationForm.FormKC).ToLowerInvariant()
         .Replace('’', '\'').Replace("…", "...", StringComparison.Ordinal);
     private static bool IsEason(string? artist) => Name(artist) is "eason chan" or "陳奕迅" or "陈奕迅";
     private static bool IsGettingReady(string? album) => Name(album) is "getting ready" or "準備中" or "准备中";
@@ -48,9 +51,41 @@ internal static partial class CantoneseLyricsPolicy
     // second edition of What's Going On and L.O.V.E. scoped to individual tracks.
     // Apple Music release/track IDs: 1442912707, 1720091387, 1443345687,
     // 1422674966, 1441520413 (the last is also confirmed by official video q6zTYlWxak8).
+    // Apple Music song IDs, not artist/album genres. Matched against the named
+    // recordings in the public catalogue, including the Cantonese/Mandarin pair.
+    internal static string? CatalogLanguage(long trackId) => trackId switch
+    {
+        // Night Flight, Thousand Songs, Boundless Oceans, Wedding Invitation Street, Next Year Today.
+        1443008807 or 1543368867 or 1443372950 or 1443368174 or 1731075044 or 1443375435 or
+        1443434988 or 1444120123 or 1442710548 or 1543369133 or 1464656985 or 1443368173 or
+        540088144 or 79668657 or 1722083721 or 201927607 or 1443655397 or 667921833 or 547021410 => "yue",
+        542922095 or 667921994 => "cmn", // 十年
+        _ => null
+    };
+
+    // Windows SMTC often exposes title/artist/release but no ID. Accept only
+    // known title-and-artist pairs on identified releases, not a singer-wide rule.
+    private static bool IsKnownReleaseTrack(LyricsRequest request)
+    {
+        var title = Name(request.Title);
+        var artist = Name(request.Artist);
+        var album = Name(request.Album);
+        if (artist is "priscilla chan" or "陳慧嫻" or "陈慧娴")
+            return (title is "夜機" or "夜机" or "千千闋歌" or "千千阕歌") &&
+                album is "永遠是你的朋友" or "永远是你的朋友" or "永遠是你的陳慧嫻" or "永远是你的陈慧娴" or
+                    "真經典: 陳慧嫻" or "真经典: 陈慧娴" or "陳慧嫻金曲精選" or "陈慧娴金曲精选" or
+                    "環球2000超巨星系列: 陳慧嫻" or "陳慧嫻 32 首選";
+        if (artist is "kay tse" or "謝安琪" or "谢安琪")
+            return (title is "囍帖街" or "喜帖街") && album == "binary";
+        return artist == "beyond" && (title is "海闊天空" or "海阔天空") &&
+            album is "樂與怒" or "乐与怒" or "rock'n'roll" or "rock & roll" or
+                "華納極品音色系列(特別版)" or "warner 23rd anniversary greatest hits: beyond" or
+                "華納廿三週年紀念精選系列: 華納群星";
+    }
+
     private static bool IsVerifiedCatalog(LyricsRequest request)
     {
-        if (IsCantoneseDuoRecording(request) || IsShallWeTalk(request)) return true;
+        if (IsCantoneseDuoRecording(request) || IsShallWeTalk(request) || IsKnownReleaseTrack(request)) return true;
         if (!IsEason(request.Artist)) return false;
         var title = Name(request.Title);
         var album = Name(request.Album);
@@ -66,26 +101,40 @@ internal static partial class CantoneseLyricsPolicy
 
     internal static LyricDocument Mark(LyricDocument doc,LyricsRequest request)
     {
-        if (doc.Lines.Count==0 || doc.PronunciationLanguage is "yue" or "cmn")return doc;
-        var evidence=Name(request.Title)+" "+Name(request.Album);
-        if (MandarinLabel().IsMatch(evidence))return doc;
-        bool explicitRecording=IsVerifiedCatalog(request)||CantoneseLabel().IsMatch(evidence);
+        if (doc.Lines.Count == 0) return doc;
+        var evidence = Name(request.Title) + " " + Name(request.Album);
+        var catalogLanguage = CatalogLanguage(request.AppleCatalogTrackId);
+        // A labelled Mandarin recording must never receive generated Jyutping.
+        if (catalogLanguage == "cmn" || MandarinLabel().IsMatch(evidence))
+            return doc.PronunciationLanguage == "yue" ? doc with { PronunciationLanguage = "cmn" } : doc;
+        if (doc.PronunciationLanguage is "yue" or "cmn") return doc;
+        bool explicitRecording = catalogLanguage == "yue" || IsVerifiedCatalog(request) || CantoneseLabel().IsMatch(evidence);
+        if (explicitRecording && !doc.Lines.Any(line =>
+            LocalizedLyricTypography.HasHan(line.Text) && LocalizedLyricTypography.Detect(line.Text).Length == 0))
+            return doc;
         if (!explicitRecording)
         {
             var lines=doc.Lines.Select(l=>l.Text).Distinct(StringComparer.Ordinal).Take(160).ToArray();
             if(lines.Any(l=>LocalizedLyricTypography.Detect(l).Length>0))return doc;
             var types=new HashSet<string>(StringComparer.Ordinal);
-            int linesHit=0;
+            var strongTypes = new HashSet<char>();
+            int linesHit=0, strongLines=0;
             foreach(string text in lines)
             {
+                var markers = text.Where(StrongCharacters.Contains).ToArray();
+                if (markers.Length != 0)
+                {
+                    strongTypes.UnionWith(markers);
+                    strongLines++;
+                }
                 int count=types.Count;
                 foreach(var character in text)
                     if(CantoneseCharacters.Contains(character))types.Add(character.ToString());
                 foreach(Match token in Spoken().Matches(text))types.Add(token.Value);
-                if(count!=types.Count || text.Any(c=>CantoneseCharacters.Contains(c)) || Spoken().IsMatch(text))
+                if (markers.Length != 0 || count != types.Count || text.Any(c => CantoneseCharacters.Contains(c)) || Spoken().IsMatch(text))
                     linesHit++;
             }
-            if(types.Count<3 || linesHit<2)return doc;
+            if (linesHit < 2 || (types.Count < 3 && (strongTypes.Count < 2 || strongLines < 2))) return doc;
         }
         return doc with {PronunciationLanguage="yue"};
     }

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System;
 using AFMediaBar.Classes.Abstractions;
 using AFMediaBar.Classes.Services;
@@ -12,6 +13,98 @@ namespace AFMediaBar.Layout.Tests;
 [TestClass]
 public sealed class MemoryPrunePolicyTests
 {
+    [STATestMethod]
+    public void Bug671_ClickAndPowerChangesNeverWaitForTheProcessLock()
+    {
+        using var power = new PowerStateMonitor();
+        using var catalog = new MediaSessionCatalog();
+        using var trimmer = new ProcessMemoryTrimmer();
+        using var coordinator = new MemoryPruneCoordinator(power, catalog, trimmer, []);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(MemoryPruneCoordinator);
+        var apply = type.GetMethod("Apply", flags)!;
+        var worker = type.GetField("_trimWorkerActive", flags)!;
+        var trimGate = type.GetField("_trimGate", flags)!.GetValue(coordinator)!;
+        var gate = typeof(ProcessMemoryTrimmer).GetField("_processGate", flags)!.GetValue(trimmer)!;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            lock (gate)
+            {
+                held.Set();
+                release.Wait(TimeSpan.FromSeconds(5));
+            }
+        }) { IsBackground = true };
+        holder.Start();
+        var ui = Environment.CurrentManagedThreadId;
+        var changes = new List<(int Thread, MemoryPruneLevel Level)>();
+        coordinator.LevelChanged += (_, e) => changes.Add((Environment.CurrentManagedThreadId, e.Level));
+
+        try
+        {
+            Assert.IsTrue(held.Wait(TimeSpan.FromSeconds(3)));
+            // No elapsed-time assertions. The lock owner is not released until
+            // after all these calls return, including the watchdog's sample.
+            Assert.IsNull(trimmer.TryCapture());
+            type.GetField("_level", flags)!.SetValue(coordinator, MemoryPruneLevel.Idle);
+            coordinator.ResumeOnPanelInput();
+            coordinator.ResumeOnPanelInput();
+            Assert.AreEqual(MemoryPruneLevel.None, coordinator.CurrentLevel);
+            foreach (var level in new[] { MemoryPruneLevel.DisplayOff, MemoryPruneLevel.Idle })
+                apply.Invoke(coordinator, [level, default(MemoryPruneSignals)]);
+            coordinator.ResumeOnPanelInput();
+            CollectionAssert.AreEqual(new[] { (ui, MemoryPruneLevel.None), (ui, MemoryPruneLevel.DisplayOff),
+                (ui, MemoryPruneLevel.Idle), (ui, MemoryPruneLevel.None) }, changes);
+            Assert.IsTrue(holder.IsAlive);
+            lock (trimGate) Assert.IsTrue((bool)worker.GetValue(coordinator)!);
+        }
+        finally
+        {
+            release.Set();
+            Assert.IsTrue(holder.Join(TimeSpan.FromSeconds(3)));
+        }
+
+        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            lock (trimGate) return !(bool)worker.GetValue(coordinator)!;
+        }, TimeSpan.FromSeconds(5)));
+        Assert.IsFalse((bool)typeof(ProcessMemoryTrimmer).GetField("_ecoQosEnabled", flags)!.GetValue(trimmer)!);
+        Assert.IsNotNull(trimmer.TryCapture());
+    }
+
+    [TestMethod]
+    [DataRow(MemoryTrimStrength.Gentle)]
+    [DataRow(MemoryTrimStrength.Deep)]
+    public void Bug683_StaleAutomaticReclaimStopsBeforeGcEvenIfThePlayerWasAlreadyActive(MemoryTrimStrength strength)
+    {
+        using var power = new PowerStateMonitor();
+        using var catalog = new MediaSessionCatalog();
+        using var trimmer = new ProcessMemoryTrimmer();
+        using var coordinator = new MemoryPruneCoordinator(power, catalog, trimmer, []);
+        var input = typeof(MemoryPruneCoordinator).GetField("_panelInputVersion", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        int version = (int)input.GetValue(coordinator)!;
+        int checks = 0;
+        var result = trimmer.TrimWorkingSetIfCurrent(strength, () =>
+        {
+            if (++checks == 2) coordinator.ResumeOnPanelInput();
+            return version == (int)input.GetValue(coordinator)!;
+        });
+        Assert.IsNull(result);
+        Assert.AreEqual(2, checks);
+        Assert.AreEqual(MemoryPruneLevel.None, coordinator.CurrentLevel);
+    }
+
+    [TestMethod]
+    public void Bug671_WakeDuringCounterReadCancelsDeepReclaimBeforeCompacting()
+    {
+        using var trimmer = new ProcessMemoryTrimmer();
+        int checks = 0;
+        var result = trimmer.ReclaimIfCurrent(MemoryPruneLevel.Suspended, () => ++checks == 1);
+        Assert.IsNull(result);
+        Assert.AreEqual(2, checks);
+    }
+
     /// <summary>一切正常（有媒体、用户刚操作过）：不剪枝。/ Nothing to prune while media plays and the user is active.</summary>
     [TestMethod]
     public void ActivePlaybackAndActiveUserStayAtNone()

@@ -26,7 +26,29 @@ public partial class TaskbarFullPanelWindow
     private PanelLyricGlide? _panelLyricGlide;
     private bool _panelLyricRenderingSubscribed;
     private bool _panelLyricMotionDisposed;
-    private long _panelLyricLastRenderTick;
+    private LyricFrameClock _panelLyricClock;
+
+    internal struct LyricFrameClock
+    {
+        private long _nextFrame;
+        private int _rate;
+
+        internal bool Take(long now, int rate)
+        {
+            long period = Stopwatch.Frequency / rate;
+            // Keep the existing 0.8 ms jitter allowance. A 144 Hz display can only
+            // present a 60 Hz glide on alternating two- and three-refresh gaps.
+            if (_rate != rate || now - _nextFrame >= period)
+            {
+                _rate = rate;
+                _nextFrame = now + period;
+                return true;
+            }
+            if (now + Stopwatch.Frequency / 1250 < _nextFrame) return false;
+            _nextFrame += period;
+            return true;
+        }
+    }
 
     private readonly record struct LyricPose(
         double Y,
@@ -681,7 +703,7 @@ public partial class TaskbarFullPanelWindow
     private void SetPanelLyricRendering(bool active)
     {
         if (active == _panelLyricRenderingSubscribed) return;
-        _panelLyricLastRenderTick = 0;
+        _panelLyricClock = default;
         if (active) CompositionTarget.Rendering += PanelLyricMotion_Rendering;
         else CompositionTarget.Rendering -= PanelLyricMotion_Rendering;
         _panelLyricRenderingSubscribed = active;
@@ -703,17 +725,11 @@ public partial class TaskbarFullPanelWindow
             Math.Min(DisplayRefreshRatePolicy.CurrentDesiredFrameRate, tierMaxHz),
             30,
             hasActiveGlide ? 60 : 45);
-        double minFrameMs = (1000.0 / capHz) - 0.8;
 
         bool glideCompleting = _panelLyricGlide is { } pendingGlide &&
             (Stopwatch.GetElapsedTime(pendingGlide.StartedAt, now).TotalSeconds >= pendingGlide.Duration || !PanelLyricCanGlide);
-        if (!glideCompleting &&
-            _panelLyricLastRenderTick != 0 &&
-            Stopwatch.GetElapsedTime(_panelLyricLastRenderTick, now).TotalMilliseconds < minFrameMs)
-        {
+        if (!glideCompleting && !_panelLyricClock.Take(now, capHz))
             return;
-        }
-        _panelLyricLastRenderTick = now;
 
         if (_panelLyricGlide is { } glide)
         {

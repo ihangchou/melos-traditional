@@ -55,7 +55,7 @@ internal static partial class AppleChineseTitleLookup
         // share the immutable track and release IDs. Do not merge unrelated IDs.
         var item=same[0];
         return key with {Title=item.Title,Artist=item.Artist.Length>0?item.Artist:key.Artist,
-            Album=item.Album.Length>0?item.Album:key.Album,RequireChineseOriginal=true};
+            Album=item.Album.Length>0?item.Album:key.Album,RequireChineseOriginal=true,AppleCatalogTrackId=original.Id};
     }
 
     internal static Task<LyricsRequest?> FindAsync(LyricsRequest key,CancellationToken token) =>
@@ -71,7 +71,7 @@ internal static partial class AppleChineseTitleLookup
         var now=DateTimeOffset.UtcNow;
         if(useCache && Cache.TryGetValue(identity,out var cached) && cached.Until>now)
             return cached.Localized is { } found
-                ? key with {Title=found.Title,Artist=found.Artist,Album=found.Album,RequireChineseOriginal=true}
+                ? key with {Title=found.Title,Artist=found.Artist,Album=found.Album,RequireChineseOriginal=found.RequireChineseOriginal,AppleCatalogTrackId=found.AppleCatalogTrackId}
                 : null;
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Budget);
@@ -84,7 +84,9 @@ internal static partial class AppleChineseTitleLookup
             if(Identify(key,search.SelectMany(x=>x)) is { } known)
             {
                 var translations=await Task.WhenAll(LookupStores.Select(country=>Read($"lookup?id={known.Id}&country={country}"))).WaitAsync(ct).ConfigureAwait(false);
-                result=LocalizedRecording(key,known,translations.SelectMany(x=>x));
+                result=LocalizedRecording(key,known,translations.SelectMany(x=>x))
+                    ?? (CantoneseLyricsPolicy.CatalogLanguage(known.Id) is not null
+                        ? key with { AppleCatalogTrackId = known.Id } : null);
             }
         }
         catch(OperationCanceledException) when(!token.IsCancellationRequested) { }

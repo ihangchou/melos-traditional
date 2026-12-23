@@ -1900,7 +1900,7 @@ public partial class DesktopMusicCardWindow : LayeredGlassWindow
         if (host is null) return;
         bool active = hovering || host.IsKeyboardFocusWithin;
         double resting = _utilityOpacity;
-        if (IsLandscape && !SystemParameters.HighContrast) resting = 0;
+        if (UsesWideStage && !SystemParameters.HighContrast) resting = 0;
         if (host == SquareTopActionsHost)
         {
             resting = SquareArtworkImage.Source is null ? 0.56 : 0.90;
@@ -2431,7 +2431,7 @@ public partial class DesktopMusicCardWindow : LayeredGlassWindow
         double seconds = ratio * _snapshot.Duration;
         string pos = FormatClock(seconds);
         PositionText.Text = pos;
-        WidePositionText.Text = pos;
+        WidePositionText.Text = IsLandscape ? pos : CompactWideClock(pos);
 
         if (updateLyrics)
         {
@@ -2612,8 +2612,11 @@ public partial class DesktopMusicCardWindow : LayeredGlassWindow
         _isSeeking = true;
         string pos = FormatClock(e.NewValue * _snapshot.Duration);
         PositionText.Text = pos;
-        WidePositionText.Text = pos;
+        WidePositionText.Text = IsLandscape ? pos : CompactWideClock(pos);
     }
+
+    internal static string CompactWideClock(string text) =>
+        text.Length >= 2 && text[0] == '0' && char.IsAsciiDigit(text[1]) ? text[1..] : text;
 
     private static string FormatClock(double seconds)
     {

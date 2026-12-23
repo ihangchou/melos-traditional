@@ -10,6 +10,19 @@ namespace AFMediaBar.Layout.Tests;
 [TestClass]
 public sealed class FocusAlbumPaletteTests
 {
+    [TestMethod]
+    public async Task Bug673_UnscaledDecodedCoverCanBePrintedOnAnotherThread()
+    {
+        var source = BitmapSource.Create(640, 640, 96, 96, PixelFormats.Bgra32, null, new byte[640 * 640 * 4], 640 * 4);
+        var data = FocusLyricsWindow.EncodeSleeve(source);
+        using var stream = new System.IO.MemoryStream(Convert.FromBase64String(data[(data.IndexOf(',') + 1)..]));
+        var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        frame.Freeze();
+        var print = await Task.Factory.StartNew(() => FocusLyricsWindow.EncodeSleeve(frame),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        StringAssert.StartsWith(print, "data:image/jpeg;base64,");
+    }
+
     [STATestMethod]
     public void SharedAlbumFieldIsDistinctAndReadable()
     {

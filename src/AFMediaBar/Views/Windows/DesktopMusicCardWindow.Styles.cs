@@ -303,12 +303,13 @@ public partial class DesktopMusicCardWindow
         WideSourceNameText.Visibility = compact || _hideArtwork || matchedReadingJacket ? Visibility.Collapsed : Visibility.Visible;
         WideCompactTrackHeader.Visibility = !compact && _hideArtwork && _lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
         LandscapeCredits.Visibility = compact && _lyricsVisible ? Visibility.Visible : Visibility.Collapsed;
-        WideHeaderRow.Height = new GridLength(compact && _lyricsVisible ? 53 : 32);
-        WideDeckRow.Height = new GridLength(compact ? 53 : _lyricsVisible ? 52 : 58);
+        WideHeaderRow.Height = new GridLength(compact && _lyricsVisible ? 53 : compact ? 32 : 42);
+        WideDeckRow.Height = new GridLength(compact ? 53 : 69);
+        WideAudioButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         WideTopActionsHost.VerticalAlignment = compact ? VerticalAlignment.Top : VerticalAlignment.Center;
         WideTopActionsHost.Margin = compact ? new Thickness(0, 10, 10, 0) : new Thickness(0, 6, 12, 0);
-        WideLyricViewport.Margin = compact ? new Thickness(14, 0, 18, 0) : new Thickness(16, 0, 18, 0);
-        WideDeck.Margin = compact ? new Thickness(14, 0, 18, 9) : new Thickness(20, 0, 18, 12);
+        WideLyricViewport.Margin = compact ? new Thickness(14, 0, 18, 0) : new Thickness(10, 0, 18, 0);
+        WideDeck.Margin = compact ? new Thickness(14, 0, 18, 9) : new Thickness(14, 0, 18, 17);
         WideCurrentLyricText.FontSize = compact ? 17 : 20.5;
         WideCurrentLyricText.FontWeight = FontWeights.Bold;
         WideCurrentLyricText.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
@@ -554,10 +555,12 @@ public partial class DesktopMusicCardWindow
 
         if (syncAllStyles || UsesWideStage)
         {
-            if (!string.Equals(WidePositionText.Text, posText, StringComparison.Ordinal))
-                WidePositionText.Text = posText;
-            if (!string.Equals(WideDurationText.Text, durText, StringComparison.Ordinal))
-                WideDurationText.Text = durText;
+            var widePos = IsLandscape ? posText : CompactWideClock(posText);
+            var wideDur = IsLandscape ? durText : CompactWideClock(durText);
+            if (!string.Equals(WidePositionText.Text, widePos, StringComparison.Ordinal))
+                WidePositionText.Text = widePos;
+            if (!string.Equals(WideDurationText.Text, wideDur, StringComparison.Ordinal))
+                WideDurationText.Text = wideDur;
             if (!_isSeeking && Math.Abs(WideProgressSlider.Value - ratio) > 0.0001)
             {
                 _updatingSlider = true;

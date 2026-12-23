@@ -8,6 +8,34 @@ namespace AFMediaBar.Layout.Tests;
 public sealed class CapsuleBackgroundAndLyricMotionTests
 {
     [TestMethod]
+    [DataRow(75, 60)]
+    [DataRow(90, 60)]
+    [DataRow(144, 60)]
+    [DataRow(240, 60)]
+    [DataRow(60, 45)]
+    [DataRow(144, 30)]
+    public void Bug684_LyricFramesKeepTheBudgetAcrossFractionalDisplayRates(int refresh, int rate)
+    {
+        var clock = new TaskbarFullPanelWindow.LyricFrameClock();
+        long second = System.Diagnostics.Stopwatch.Frequency;
+        int shown = 0, last = -1;
+        for (int i = 0; i < 2 * refresh; i++)
+        {
+            long now = second * i / refresh;
+            if (!clock.Take(now, rate)) continue;
+            if (last >= 0)
+                Assert.IsTrue(i - last <= (int)Math.Ceiling((double)refresh / rate));
+            shown++;
+            last = i;
+        }
+        Assert.AreEqual(rate * 2, shown);
+        Assert.IsTrue(clock.Take(10 * second, rate));
+        Assert.IsFalse(clock.Take(10 * second + 1, rate), "No catch-up burst after suspension.");
+        Assert.IsTrue(clock.Take(11 * second, 45));
+        Assert.IsTrue(clock.Take(11 * second + second / 60, 60), "A new glide must not inherit the sweep deadline.");
+    }
+
+    [TestMethod]
     public void CapsuleBackgroundModeDefaultsToTransparentAndNormalizesInvalidValues()
     {
         var defaults = TaskbarExperienceSettings.Default;

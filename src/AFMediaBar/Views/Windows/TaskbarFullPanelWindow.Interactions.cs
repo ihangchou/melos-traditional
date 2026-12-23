@@ -79,7 +79,8 @@ public partial class TaskbarFullPanelWindow
             CancelPanelSeeking();
             if (_seekFeedbackActive) HideAudioFeedback();
         }
-        if (!string.Equals(_snapshot.SourceId, next.SourceId, StringComparison.Ordinal))
+        if (_snapshot.IsConnected != next.IsConnected ||
+            !string.Equals(_snapshot.SourceId, next.SourceId, StringComparison.Ordinal))
         {
             _audioRefreshVersion++;
             _lastAudioRefreshAt = DateTimeOffset.MinValue;
@@ -108,7 +109,7 @@ public partial class TaskbarFullPanelWindow
         _audioRefreshVersion++;
         _audioEnvironmentVersion++;
         _pendingMuteTarget = null;
-        _volumeDragProcess = null;
+        _volumeDragStart = null;
         HideAudioFeedback();
     }
 
@@ -587,6 +588,8 @@ public partial class TaskbarFullPanelWindow
         {
             if (_isClosing)
                 return;
+            if (_currentVolume is { } volume && volume.OutputVersion != _audioMonitor.DefaultOutputVersion)
+                InvalidatePanelVolume();
             var version = ++_audioEnvironmentVersion;
             try
             {
@@ -691,6 +694,7 @@ public partial class TaskbarFullPanelWindow
             return;
         _audioRefreshVersion++;
         var version = ++_volumeApplyVersion;
+        var edit = _audioInteractionService.BeginMediaEdit();
         var source = _snapshot.SourceId;
         _pendingMuteTarget = null;
         try
@@ -702,12 +706,14 @@ public partial class TaskbarFullPanelWindow
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_interactionLifetime.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var applied = await RunSerializedAudioWriteAsync(() => Task.Run(() =>
-                _audioInteractionService.SetApplicationVolume(volume.ProcessName, value)),
+                _audioInteractionService.ApplyVolumeChange(volume, value, false, edit,
+                    () => !timeout.IsCancellationRequested && version == Volatile.Read(ref _volumeApplyVersion))),
                 () => IsCurrentVolumeWrite(version, source), timeout.Token).WaitAsync(timeout.Token);
             var actual = await Task.Run(_audioInteractionService.GetCurrentMediaVolume).WaitAsync(timeout.Token);
             if (!TryApplyVolumeReadback(version, source, PanelAudioConfirmationPolicy.SameProcess(volume.ProcessName, actual) ? actual : null))
                 return;
-            var confirmed = PanelAudioConfirmationPolicy.VolumeConfirmed(applied, volume.ProcessName, value, actual);
+            if (!_audioInteractionService.IsLatestEdit(edit)) return;
+            var confirmed = volume.SameRoute(actual) && PanelAudioConfirmationPolicy.VolumeConfirmed(applied, volume.ProcessName, value, actual);
             ShowAudioFeedback(confirmed ? "Panel.Feedback.VolumeSet" : "Panel.Feedback.VolumeFailed", !confirmed,
                 actual?.VolumePercent ?? value);
         }
@@ -750,6 +756,7 @@ public partial class TaskbarFullPanelWindow
         var target = !(_pendingMuteTarget ?? volume.IsMuted);
         _pendingMuteTarget = target;
         var version = ++_volumeApplyVersion;
+        var edit = _audioInteractionService.BeginMediaEdit();
         var source = _snapshot.SourceId;
         ShowAudioFeedback("Panel.Feedback.AudioUpdating");
         try
@@ -757,12 +764,14 @@ public partial class TaskbarFullPanelWindow
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_interactionLifetime.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var applied = await RunSerializedAudioWriteAsync(() => Task.Run(() =>
-                _audioInteractionService.SetApplicationMute(volume.ProcessName, target)),
+                _audioInteractionService.ApplyVolumeChange(volume, null, target, edit,
+                    () => !timeout.IsCancellationRequested && version == Volatile.Read(ref _volumeApplyVersion))),
                 () => IsCurrentVolumeWrite(version, source), timeout.Token).WaitAsync(timeout.Token);
             var actual = await Task.Run(_audioInteractionService.GetCurrentMediaVolume).WaitAsync(timeout.Token);
             if (!TryApplyVolumeReadback(version, source, PanelAudioConfirmationPolicy.SameProcess(volume.ProcessName, actual) ? actual : null))
                 return;
-            var confirmed = PanelAudioConfirmationPolicy.MuteConfirmed(applied, volume.ProcessName, target, actual);
+            if (!_audioInteractionService.IsLatestEdit(edit)) return;
+            var confirmed = volume.SameRoute(actual) && PanelAudioConfirmationPolicy.MuteConfirmed(applied, volume.ProcessName, target, actual);
             ShowAudioFeedback(confirmed ? (target ? "Panel.Feedback.Muted" : "Panel.Feedback.Unmuted") : "Panel.Feedback.MuteFailed",
                 error: !confirmed);
         }
@@ -941,8 +950,11 @@ public partial class TaskbarFullPanelWindow
         }
     }
 
-    private void PanelInteractions_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+    private void PanelInteractions_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        SyncPanelMotionCover();
         ConfigureProgressTimer();
+    }
 
     private void ConfigureProgressTimer()
     {
@@ -950,6 +962,7 @@ public partial class TaskbarFullPanelWindow
             return;
         if (_displaySuspended || _isClosing || !IsVisible)
         {
+            _panelMotionJacket?.Sync(_snapshot,false);
             _timer.Stop();
             return;
         }

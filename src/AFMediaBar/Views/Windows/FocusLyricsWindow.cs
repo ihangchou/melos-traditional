@@ -1299,7 +1299,7 @@ public sealed class FocusLyricsWindow : Window
         double scale = Math.Min(1, 512.0 / edge);
         var image = scale < 1 ? new TransformedBitmap(source, new ScaleTransform(scale, scale)) : source;
         var encoder = new JpegBitmapEncoder { QualityLevel = 88 };
-        encoder.Frames.Add(BitmapFrame.Create(image));
+        encoder.Frames.Add(BitmapFrame.Create(image, null, null, null));
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return "data:image/jpeg;base64," + Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length);

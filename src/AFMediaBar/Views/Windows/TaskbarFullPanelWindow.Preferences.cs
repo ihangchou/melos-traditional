@@ -271,6 +271,7 @@ public partial class TaskbarFullPanelWindow
             content.Transport ? Visibility.Visible : Visibility.Collapsed;
         LyricTheaterRoot.Visibility = lyricsOn ? Visibility.Visible : Visibility.Collapsed;
         SyncArtworkContinuity();
+        SyncPanelMotionCover();
         double readingBottom = !content.Dock ? (compact ? 12 : 14)
             : lyricsOn ? (compact ? 57 : 59) : _showSquareSleeve ? 54 : Math.Max(5, cardHeight / 2 - 40);
         double readingLeft = panoramic ? Math.Round(cardWidth * 0.52) : (lyricsOn ? 17 : 24);

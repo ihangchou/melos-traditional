@@ -157,8 +157,23 @@ internal static partial class AppleMotionCatalog
         return bytes is null ? null : System.Text.Encoding.UTF8.GetString(bytes);
     }
 
-    internal static Task<string?> FindAndCacheAsync(string key,string artist,string album,string title,CancellationToken ct) =>
-        FindAndCacheAsync(key,artist,album,title,Http,CacheFolder,RegionInfo.CurrentRegion.TwoLetterISORegionName,ct);
+    private static readonly SemaphoreSlim LookupGate = new(1);
+
+    internal static async Task<string?> FindAndCacheAsync(string key,string artist,string album,string title,CancellationToken ct)
+    {
+        if (!IsCacheKey(key)) return null;
+        try
+        {
+            if (ResolveCachedFile(CacheFolder,key) is { } cached) return cached;
+            // Both surfaces can show the same release. Recheck the shared cache
+            // after waiting so concurrent opens cannot fetch the same movie twice.
+            await LookupGate.WaitAsync(ct).ConfigureAwait(false);
+            try { return await FindAndCacheAsync(key,artist,album,title,Http,CacheFolder,
+                RegionInfo.CurrentRegion.TwoLetterISORegionName,ct).ConfigureAwait(false); }
+            finally { LookupGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return null; }
+    }
 
     internal static async Task<string?> FindAndCacheAsync(string key,string artist,string album,string title,
         HttpClient http,string folder,string region,CancellationToken ct)

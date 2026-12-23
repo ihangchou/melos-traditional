@@ -68,6 +68,43 @@ public sealed class CantoneseLyricsTests
         Assert.AreSame(other,CantoneseLyricsPolicy.Localize(other));
     }
 
+    [DataTestMethod]
+    [DataRow("夜機", "Priscilla Chan", "永遠是你的朋友", 1443008807L)]
+    [DataRow("千千闋歌", "陳慧嫻", "永遠是你的陳慧嫻", 1543369133L)]
+    [DataRow("海闊天空", "Beyond", "Rock’n’Roll", 79668657L)]
+    [DataRow("囍帖街", "Kay Tse", "Binary", 1443655397L)]
+    public void WrittenCantoneseRecognisesExactRecordingWithOrWithoutACatalogId(string title, string artist, string album, long id)
+    {
+        var text = Doc("風中盼望星光再現", "明月未曾離開");
+        Assert.AreEqual("yue", CantoneseLyricsPolicy.Mark(text, Track(title, artist, album)).PronunciationLanguage);
+        Assert.AreEqual("yue", CantoneseLyricsPolicy.Mark(text, Track("Localised name", "Artist", "Release") with
+            { AppleCatalogTrackId = id }).PronunciationLanguage);
+        Assert.IsNull(CantoneseLyricsPolicy.Mark(text, Track(title, artist, "Unverified release")).PronunciationLanguage);
+        Assert.IsNull(CantoneseLyricsPolicy.Mark(text, Track(title, "Another singer", album)).PronunciationLanguage);
+    }
+
+    [TestMethod]
+    public void SameMelodyAndCollectionDoNotOverrideMandarinRecording()
+    {
+        var written = Doc("昔日不再回來", "今日仍想相見");
+        var compilation = "2013 陳奕迅 Music Life 精選";
+        Assert.AreEqual("yue", CantoneseLyricsPolicy.Mark(written, Track("明年今日", "Eason Chan", compilation) with
+            { AppleCatalogTrackId = 667921833 }).PronunciationLanguage);
+        Assert.IsNull(CantoneseLyricsPolicy.Mark(written, Track("十年", "Eason Chan", compilation) with
+            { AppleCatalogTrackId = 667921994 }).PronunciationLanguage);
+        Assert.AreEqual("cmn", CantoneseLyricsPolicy.Mark(written with { PronunciationLanguage = "yue" },
+            Track("十年", "Eason Chan", compilation) with { AppleCatalogTrackId = 667921994 }).PronunciationLanguage);
+    }
+
+    [TestMethod]
+    public void TwoDistinctStrongMarkersNeedTwoDifferentLines()
+    {
+        var track = Track("Unknown", "Unknown");
+        Assert.AreEqual("yue", CantoneseLyricsPolicy.Mark(Doc("唔再等待", "我喺門外"), track).PronunciationLanguage);
+        Assert.IsNull(CantoneseLyricsPolicy.Mark(Doc("我唔喺門外", "風在門外"), track).PronunciationLanguage);
+        Assert.IsNull(CantoneseLyricsPolicy.Mark(Doc("我尚未回來", "此刻還在等你"), track).PronunciationLanguage);
+    }
+
     [TestMethod]
     public void JoinsTheSameSublineAsJapaneseOnlyWhenLanguageIsConfirmed()
     {
